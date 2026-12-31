@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Trash2, Download, Copy, Check, Terminal, Search, FolderOpen, FileText } from 'lucide-react'
 import { api } from '../lib/api'
 import { t } from '../lib/i18n'
+import { mergeLogEntries } from '../lib/logMerge'
 import type { LogEntry, LogLevel } from '../types'
 import { useTimers } from '../lib/useTimers'
 import { Button } from '@/components/ui/button'
@@ -13,23 +14,6 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 type FilterLevel = 'all' | LogLevel
-
-const logEntryKey = (e: LogEntry) => `${e.timestamp}|${e.level}|${e.source}|${e.message}`
-
-/**
- * Merges a server snapshot into the live list without dropping entries the
- * push listener delivered in the meantime. Server entries come first (they are
- * authoritative and ordered), then any live entry not present in the snapshot.
- */
-function mergeLogEntries(existing: LogEntry[], snapshot: LogEntry[]): LogEntry[] {
-  const seen = new Set(snapshot.map(logEntryKey))
-  const tail = existing.filter(e => !seen.has(logEntryKey(e)))
-  // Entries that existed only locally and predate the snapshot are kept at the
-  // end in arrival order; the list stays capped like before.
-  const merged = [...snapshot, ...tail]
-  if (merged.length > 1500) return merged.slice(-1200)
-  return merged
-}
 
 export default function Logs() {
   const [logs, setLogs] = useState<LogEntry[]>([])

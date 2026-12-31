@@ -49,9 +49,12 @@ func githubMirrors(primary string) string {
 // GetCoreDownloadURL returns official release URLs tailored to the current OS and CPU architecture
 // Returns comma-separated list: primary + mirrors (for UpdateCoreEngineWithProgress to iterate)
 func GetCoreDownloadURL(coreKey string) string {
-	osName := runtime.GOOS
-	arch := runtime.GOARCH
+	return coreDownloadURL(coreKey, runtime.GOOS, runtime.GOARCH)
+}
 
+// coreDownloadURL is the testable form of GetCoreDownloadURL: every platform
+// decision is derived from its arguments instead of the host runtime.
+func coreDownloadURL(coreKey, osName, arch string) string {
 	var primary string
 	switch coreKey {
 	case "xray":
@@ -758,7 +761,11 @@ func fetchGeoAssetDigests() map[string]string {
 // Returns errChecksumUnavailable when upstream publishes no digest (the caller
 // decides whether an unverified copy from a mirror is acceptable).
 func verifyGeoAsset(data []byte, filename string) error {
-	digests := fetchGeoAssetDigests()
+	return verifyGeoAssetWithDigests(fetchGeoAssetDigests(), data, filename)
+}
+
+// verifyGeoAssetWithDigests is the pure verification step, separated for tests.
+func verifyGeoAssetWithDigests(digests map[string]string, data []byte, filename string) error {
 	expected, ok := digests[filename]
 	if !ok || expected == "" {
 		return errChecksumUnavailable
