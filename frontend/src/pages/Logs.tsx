@@ -14,6 +14,23 @@ import { cn } from '@/lib/utils'
 
 type FilterLevel = 'all' | LogLevel
 
+const logEntryKey = (e: LogEntry) => `${e.timestamp}|${e.level}|${e.source}|${e.message}`
+
+/**
+ * Merges a server snapshot into the live list without dropping entries the
+ * push listener delivered in the meantime. Server entries come first (they are
+ * authoritative and ordered), then any live entry not present in the snapshot.
+ */
+function mergeLogEntries(existing: LogEntry[], snapshot: LogEntry[]): LogEntry[] {
+  const seen = new Set(snapshot.map(logEntryKey))
+  const tail = existing.filter(e => !seen.has(logEntryKey(e)))
+  // Entries that existed only locally and predate the snapshot are kept at the
+  // end in arrival order; the list stays capped like before.
+  const merged = [...snapshot, ...tail]
+  if (merged.length > 1500) return merged.slice(-1200)
+  return merged
+}
+
 export default function Logs() {
   const [logs, setLogs] = useState<LogEntry[]>([])
   const safeTimeout = useTimers()
@@ -32,7 +49,12 @@ export default function Logs() {
   const loadLogs = useCallback(async () => {
     try {
       const entries = await api.getLogs()
-      if (entries && Array.isArray(entries)) setLogs(entries)
+      if (entries && Array.isArray(entries)) {
+        // The poll and the push listener both feed this list. Replacing it
+        // wholesale dropped entries pushed while the request was in flight, so
+        // merge and de-duplicate by identity instead.
+        setLogs(prev => mergeLogEntries(prev, entries))
+      }
     } catch (err) {
       console.error('Failed to load logs:', err)
     }
@@ -49,11 +71,7 @@ export default function Logs() {
     // Real-time log event listener
     const unsub = api.onEvent('log:entry', (entry: LogEntry) => {
       if (entry && entry.message) {
-        setLogs(prev => {
-          const next = [...prev, entry]
-          if (next.length > 1500) return next.slice(-1000)
-          return next
-        })
+        setLogs(prev => mergeLogEntries(prev, [entry]))
       }
     })
 
@@ -79,9 +97,12 @@ export default function Logs() {
     const text = logs
       .map(e => `[${e.timestamp}] [${e.level.toUpperCase()}] [${e.source}] ${e.message}`)
       .join('\n')
-    navigator.clipboard.writeText(text)
-    setIsCopied(true)
-    safeTimeout(() => setIsCopied(false), 2000)
+    navigator.clipboard.writeText(text).then(() => {
+      setIsCopied(true)
+      safeTimeout(() => setIsCopied(false), 2000)
+    }).catch(err => {
+      console.error('Copy logs failed:', err)
+    })
   }
 
   const handleExport = () => {

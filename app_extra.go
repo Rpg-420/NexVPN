@@ -325,23 +325,31 @@ func (a *App) ApplyWarpLicenseKey(licenseKey string) error {
 		}
 	}
 
-	oldSettings := a.store.GetSettings()
-	settings := oldSettings
-	settings.WarpLicenseKey = clean // store the normalized key, not the raw input
-	settings.WarpAccountType = "plus"
-	if err := a.store.SaveSettings(settings); err != nil {
+	var cleanIP string
+	var warpPort int
+	previous := a.store.GetSettings()
+	oldLicense, oldAccountType := previous.WarpLicenseKey, previous.WarpAccountType
+	if err := a.store.UpdateSettings(func(s *config.Settings) {
+		s.WarpLicenseKey = clean // store the normalized key, not the raw input
+		s.WarpAccountType = "plus"
+		cleanIP = s.WarpCleanIP
+		warpPort = s.WarpPort
+	}); err != nil {
 		return fmt.Errorf("failed to persist WARP+ license key: %w", err)
 	}
 
 	// Regenerate Warp profile with clean IP
-	cleanIP := settings.WarpCleanIP
 	if cleanIP == "" {
 		cleanIP = "162.159.192.1"
 	}
-	if _, err := a.GenerateWarpProfile(cleanIP, settings.WarpPort); err != nil {
+	if _, err := a.GenerateWarpProfile(cleanIP, warpPort); err != nil {
 		// Regeneration failed: do not leave settings claiming a "plus" account
-		// whose profile was never actually rebuilt. Revert and surface the error.
-		_ = a.store.SaveSettings(oldSettings)
+		// whose profile was never actually rebuilt. Revert only the two fields
+		// this function changed, not a whole snapshot.
+		_ = a.store.UpdateSettings(func(s *config.Settings) {
+			s.WarpLicenseKey = oldLicense
+			s.WarpAccountType = oldAccountType
+		})
 		return fmt.Errorf("license saved but WARP profile regeneration failed, reverted: %w", err)
 	}
 	return nil
@@ -410,10 +418,13 @@ func (a *App) GetInstalledApplications() []sysproxy.InstalledApp {
 
 // SaveAppRouting updates split tunneling application rules in settings
 func (a *App) SaveAppRouting(mode string, apps []string) error {
-	settings := a.store.GetSettings()
-	settings.AppRoutingMode = mode
-	settings.SelectedApps = apps
-	return a.store.SaveSettings(settings)
+	if a.store == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		s.AppRoutingMode = mode
+		s.SelectedApps = apps
+	})
 }
 
 // FetchSubscriptionInfo queries subscription headers to extract remaining quota and expiration
@@ -771,10 +782,10 @@ func (a *App) ToggleAutoFailover(enabled bool) error {
 	if a.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	settings := a.store.GetSettings()
-	settings.AutoFailover = enabled
-	settings.AutoFailoverEnabled = enabled
-	return a.store.SaveSettings(settings)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		s.AutoFailover = enabled
+		s.AutoFailoverEnabled = enabled
+	})
 }
 
 // GetSubscriptionInfo fetches subscription metadata and user quota information
@@ -1063,14 +1074,19 @@ func (a *App) AddCustomSNI(domain string) error {
 	if a.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	settings := a.store.GetSettings()
-	for _, d := range settings.CustomSNIPool {
+	for _, d := range a.store.GetSettings().CustomSNIPool {
 		if strings.EqualFold(d, domain) {
 			return nil // already exists
 		}
 	}
-	settings.CustomSNIPool = append(settings.CustomSNIPool, domain)
-	return a.store.SaveSettings(settings)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		for _, d := range s.CustomSNIPool {
+			if strings.EqualFold(d, domain) {
+				return
+			}
+		}
+		s.CustomSNIPool = append(s.CustomSNIPool, domain)
+	})
 }
 
 // RemoveCustomSNI removes a custom SNI domain from the pool
@@ -1079,15 +1095,15 @@ func (a *App) RemoveCustomSNI(domain string) error {
 	if a.store == nil {
 		return fmt.Errorf("store not initialized")
 	}
-	settings := a.store.GetSettings()
-	var updated []string
-	for _, d := range settings.CustomSNIPool {
-		if !strings.EqualFold(d, domain) {
-			updated = append(updated, d)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		var updated []string
+		for _, d := range s.CustomSNIPool {
+			if !strings.EqualFold(d, domain) {
+				updated = append(updated, d)
+			}
 		}
-	}
-	settings.CustomSNIPool = updated
-	return a.store.SaveSettings(settings)
+		s.CustomSNIPool = updated
+	})
 }
 
 // AuditSNIPool performs live TLS 1.3 handshake latency tests on all candidate SNIs (built-in + custom)

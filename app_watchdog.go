@@ -180,7 +180,10 @@ func (a *App) evaluateNetworkRules(ssid string, reason string) {
 func (a *App) startWatchdogs(ctx context.Context) {
 	a.startNetworkWatchdog(ctx)
 	a.startPowerWatchdog(ctx)
-	a.startScheduleLoop(ctx)
+	// The schedule loop blocks on its ticker until ctx is done, so it must run
+	// on its own goroutine: calling it directly here kept startup() from ever
+	// reaching the start-minimized and auto-connect steps below it.
+	go a.startScheduleLoop(ctx)
 	a.startIdleCoreSweeper(ctx)
 }
 

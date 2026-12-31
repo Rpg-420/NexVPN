@@ -68,18 +68,17 @@ func FindBinary(name string) (string, error) {
 
 	execDir, _ := os.Executable()
 	execFolder := filepath.Dir(execDir)
-	cwd, _ := os.Getwd()
 
+	// Only installation-relative locations are searched. The working directory
+	// and PATH are deliberately excluded: the app runs elevated on Windows, and
+	// launching it from an untrusted folder (Downloads, a USB stick) used to
+	// let a planted sing-box.exe or xray.exe win the lookup.
 	searchFolders := []string{
-		filepath.Join(cwd, "build", "bin", "bin"),
 		filepath.Join(execFolder, "bin", "bin"),
 		filepath.Join(execFolder, "bin"),
-		filepath.Join(cwd, "build", "bin"),
-		filepath.Join(cwd, "bin"),
 		filepath.Join(execFolder, "..", "bin"),
 		filepath.Join(execFolder, "..", "..", "bin"),
 		execFolder,
-		cwd,
 		`C:\Program Files\OpenVPN\bin`,
 		`C:\Program Files (x86)\OpenVPN\bin`,
 		`C:\Program Files\Sing-box`,
@@ -93,13 +92,6 @@ func FindBinary(name string) (string, error) {
 				return abs, nil
 			}
 		}
-	}
-
-	if lp, err := exec.LookPath(name); err == nil {
-		if abs, err := filepath.Abs(lp); err == nil {
-			return abs, nil
-		}
-		return lp, nil
 	}
 
 	return "", fmt.Errorf("binary %s not found in any search path", name)

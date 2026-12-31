@@ -36,15 +36,16 @@ const (
 )
 
 type RemoteServer struct {
-	mu           sync.RWMutex
-	httpServer   *http.Server
-	listener     net.Listener
-	port         int
-	running      bool
-	authToken    string
-	authPin      string
-	authAttempts int
-	authResetAt  time.Time
+	mu         sync.RWMutex
+	httpServer *http.Server
+	listener   net.Listener
+	port       int
+	running    bool
+	authToken  string
+	authPin    string
+	// authFailures is keyed by client IP. A single counter allowed one LAN
+	// device that kept guessing to lock the owner out of their own controller.
+	authFailures map[string]*authBucket
 	lastActivity time.Time
 	idleTimeout  time.Duration
 	// requireLAN restricts the listener to loopback + RFC1918 peers. It is on
@@ -75,13 +76,13 @@ var (
 func GetRemoteServer(engine *Engine, store *config.Store) *RemoteServer {
 	globalRemoteServerOnce.Do(func() {
 		globalRemoteServer = &RemoteServer{
-			port:        10815,
-			engine:      engine,
-			store:       store,
-			authResetAt: time.Now().Add(time.Minute),
-			idleTimeout: DefaultIdleTimeout,
-			requireLAN:  true,
-			useTLS:      true,
+			port:         10815,
+			engine:       engine,
+			store:        store,
+			authFailures: make(map[string]*authBucket),
+			idleTimeout:  DefaultIdleTimeout,
+			requireLAN:   true,
+			useTLS:       true,
 		}
 		globalRemoteServer.generateCredentials()
 	})
@@ -532,30 +533,64 @@ func secureEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
-// authAllowed reports whether another PIN attempt may be made in the current
-// window. It deliberately does not consume an attempt — the caller records a
-// failure only once the PIN has actually been compared and rejected.
-func (rs *RemoteServer) authAllowed() bool {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	if time.Now().After(rs.authResetAt) {
-		rs.authAttempts = 0
-		rs.authResetAt = time.Now().Add(authWindow)
-	}
-	return rs.authAttempts < maxAuthAttempts
+// authBucket is the per-client failed-PIN budget for one window.
+type authBucket struct {
+	attempts int
+	resetAt  time.Time
 }
 
-// recordAuthFailure consumes one attempt in the current window.
+// authClientIP returns the peer address key used for rate limiting.
+func authClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// authAllowed reports whether another PIN attempt may be made by this client
+// in the current window. It deliberately does not consume an attempt — the
+// caller records a failure only once the PIN has actually been compared and
+// rejected.
+func (rs *RemoteServer) authAllowed(ip string) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	b := rs.authFailures[ip]
+	if b == nil || time.Now().After(b.resetAt) {
+		return true
+	}
+	return b.attempts < maxAuthAttempts
+}
+
+// recordAuthFailure consumes one attempt for this client in the current window.
 //
 // Attempts used to be counted up front, before the comparison, so a *correct*
 // PIN still burned one of the five slots. Signing in five times inside the
 // window therefore locked the user out of their own controller, and the error
 // they saw was "Invalid PIN code" for a PIN that was right. Only failures are
 // rate-limited now.
-func (rs *RemoteServer) recordAuthFailure() {
+func (rs *RemoteServer) recordAuthFailure(ip string) {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
-	rs.authAttempts++
+	if rs.authFailures == nil {
+		rs.authFailures = make(map[string]*authBucket)
+	}
+	now := time.Now()
+	b := rs.authFailures[ip]
+	if b == nil || now.After(b.resetAt) {
+		b = &authBucket{resetAt: now.Add(authWindow)}
+		rs.authFailures[ip] = b
+	}
+	b.attempts++
+
+	// Keep the map bounded: expired buckets are dropped once it grows.
+	if len(rs.authFailures) > 64 {
+		for k, v := range rs.authFailures {
+			if now.After(v.resetAt) {
+				delete(rs.authFailures, k)
+			}
+		}
+	}
 }
 
 func (rs *RemoteServer) isAuthorized(r *http.Request) bool {
@@ -606,7 +641,8 @@ func (rs *RemoteServer) handleAuth(w http.ResponseWriter, r *http.Request) {
 
 	// The rate limit is checked first so a locked-out client cannot even reach
 	// the comparison, but the attempt is only counted when the PIN is wrong.
-	if !rs.authAllowed() {
+	ip := authClientIP(r)
+	if !rs.authAllowed(ip) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
@@ -616,7 +652,7 @@ func (rs *RemoteServer) handleAuth(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !secureEqual(strings.TrimSpace(req.PIN), validPin) {
-		rs.recordAuthFailure()
+		rs.recordAuthFailure(ip)
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,

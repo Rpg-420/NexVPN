@@ -731,13 +731,13 @@ func (a *App) SaveSettings(settings config.Settings) error {
 	// Re-apply the core-download integrity policy so toggling it takes effect
 	// without an app restart.
 	core.SetAllowUnverifiedCoreDownloads(settings.AllowUnverifiedCoreDownloads)
-	return a.store.SaveSettings(settings)
+	return a.store.SaveUserSettings(settings)
 }
 
 func (a *App) SetProxyMode(mode string) error {
-	settings := a.store.GetSettings()
-	settings.ProxyMode = mode
-	return a.store.SaveSettings(settings)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		s.ProxyMode = mode
+	})
 }
 
 // ============================================================

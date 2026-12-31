@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"nexvpn/internal/config"
 	"nexvpn/internal/diary"
 	"nexvpn/internal/sysproc"
 	"nexvpn/internal/tray"
@@ -87,17 +88,19 @@ func (a *App) ToggleWebviewRendering() {
 		return
 	}
 
-	settings := a.store.GetSettings()
-	settings.WebviewDisableGpu = !settings.WebviewDisableGpu
-	if err := a.store.SaveSettings(settings); err != nil {
+	var disabled bool
+	if err := a.store.UpdateSettings(func(s *config.Settings) {
+		s.WebviewDisableGpu = !s.WebviewDisableGpu
+		disabled = s.WebviewDisableGpu
+	}); err != nil {
 		diary.LogErr("diagnostics", "webview-gpu-save-failed", err)
 		sysproc.ShowFatalDialog("NexVPN", fmt.Sprintf("تنظیمات رندر ذخیره نشد:\n%v", err))
 		return
 	}
 
-	diary.Log("diagnostics", "webview-gpu-toggled", "disabled", fmt.Sprintf("%t", settings.WebviewDisableGpu))
+	diary.Log("diagnostics", "webview-gpu-toggled", "disabled", fmt.Sprintf("%t", disabled))
 	state := "خاموش"
-	if !settings.WebviewDisableGpu {
+	if !disabled {
 		state = "روشن"
 	}
 	sysproc.ShowNoticeDialog("NexVPN", fmt.Sprintf(

@@ -1342,6 +1342,44 @@ func (s *Store) SaveSettings(settings Settings) error {
 	return s.saveUnlocked()
 }
 
+// SaveUserSettings persists a full Settings snapshot supplied by the UI while
+// preserving the fields the backend owns.
+//
+// The frontend round-trips a whole Settings object, so any runtime-managed
+// value it happened to read before the backend changed it would overwrite the
+// newer one on the next save (the classic lost-update). Fields such as
+// LastProfileID and the failover cooldown markers are never edited in the UI;
+// copying them from the current stored settings keeps backend writes intact.
+func (s *Store) SaveUserSettings(settings Settings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	settings = preserveRuntimeOwnedSettings(s.data.Settings, settings)
+	s.data.Settings = settings
+	return s.saveUnlocked()
+}
+
+// preserveRuntimeOwnedSettings copies backend-owned fields from current into
+// the incoming snapshot. Schedule run markers are merged per rule ID so a user
+// who edits one rule does not wipe the "already fired" state of another.
+func preserveRuntimeOwnedSettings(current, incoming Settings) Settings {
+	incoming.LastProfileID = current.LastProfileID
+	incoming.LastEmergencyFailover = current.LastEmergencyFailover
+	incoming.LastWarpFailoverAt = current.LastWarpFailoverAt
+
+	if len(incoming.ScheduleRules) > 0 && len(current.ScheduleRules) > 0 {
+		lastRun := make(map[string]string, len(current.ScheduleRules))
+		for _, r := range current.ScheduleRules {
+			lastRun[r.ID] = r.LastRun
+		}
+		for i := range incoming.ScheduleRules {
+			if lr, ok := lastRun[incoming.ScheduleRules[i].ID]; ok {
+				incoming.ScheduleRules[i].LastRun = lr
+			}
+		}
+	}
+	return incoming
+}
+
 // UpdateSettings performs an ATOMIC read-modify-write of one or more settings
 // fields under the store lock.
 //

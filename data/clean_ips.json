@@ -1,0 +1,32 @@
+[
+  {
+    "cidr": "162.159.192.0/24",
+    "region": "IR-Clean (Cloudflare Edge)",
+    "description": "Best stability on Mobile ISPs (MCI & Irancell)"
+  },
+  {
+    "cidr": "188.114.96.0/24",
+    "region": "IR-Clean (Cloudflare VIP)",
+    "description": "Ultra-low ping on Fixed ISPs (TCI & Shatel)"
+  },
+  {
+    "cidr": "104.16.0.0/13",
+    "region": "Global CDN Anycast",
+    "description": "Optimized for VLESS Reality & WebSocket"
+  },
+  {
+    "cidr": "172.64.0.0/13",
+    "region": "Cloudflare POP Frankfurt",
+    "description": "Optimized routing for gaming and streaming"
+  },
+  {
+    "cidr": "198.41.128.0/17",
+    "region": "Cloudflare Tier-1",
+    "description": "High stability during peak bandwidth congestion"
+  },
+  {
+    "cidr": "141.101.64.0/18",
+    "region": "Cloudflare Edge Subnet",
+    "description": "Lowest packet loss during peak hours"
+  }
+]

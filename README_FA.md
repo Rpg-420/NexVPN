@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/Rpg-420/NexVPN/releases/latest"><img src="https://img.shields.io/github/v/release/Rpg-420/NexVPN?style=for-the-badge&color=00F0FF&logo=github" alt="آخرین نسخه"></a>
     <a href="https://github.com/Rpg-420/NexVPN/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Rpg-420/NexVPN?style=for-the-badge&color=A855F7" alt="لایسنس"></a>
-    <img src="https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version">
+    <img src="https://img.shields.io/badge/Go-1.26+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version">
     <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18">
     <img src="https://img.shields.io/badge/پلتفرم-ویندوز%20%7C%20لینوکس%20%7C%20مک-10B981?style=for-the-badge" alt="Platforms">
   </p>
@@ -59,7 +59,7 @@
 - **کنترل از راه دور موبایل (Mobile Remote Companion)**: امکان اتصال گوشی هوشمند به نسخه دسکتاپ از طریق اسکن QR کد و پین ۶ رقمی در بستر شبکه محلی (Wi-Fi) جهت قطع و وصل و مشاهده آمار.
 - **اشتراک‌گذاری پروکسی در شبکه محلی (LAN Share)**: اشتراک تونل امن برای تلویزیون هوشمند، کنسول‌های بازی و سایر لپ‌تاپ‌های شبکه بدون نیاز به نصب نرم‌افزار روی آنها.
 - **همگام‌سازی محلی نودها (P2P Nearby Sync)**: کشف کلاینت‌های دیگر نکس‌وی‌پی‌ان در شبکه محلی و تبادل آنی کانفیگ‌ها و آی‌پی‌های تمیز.
-- **پشتیبان‌گیری ابری و والت رمزگذاری‌شده**: خروجی و بازیابی با رمزگذاری امن AES-GCM و امکان همگام‌سازی با GitHub Gist.
+- **پشتیبان‌گیری ابری و والت رمزگذاری‌شده**: خروجی و بازیابی پروفایل‌ها و تنظیمات با والت رمزگذاری‌شده AES-GCM و عبارت عبور.
 - **حالت گیمینگ و ویجت شناور دسکتاپ**: شتاب‌دهنده پکت‌های UDP با جیتر پایین همراه با ویجت مینیاتوری همیشه در دسترس روی صفحه دسکتاپ.
 - **اسکنر QR کد از روی صفحه**: استخراج خودکار کانفیگ با اسکن بخشی از مانیتور، فایل تصویری یا وبکم.
 
@@ -125,7 +125,7 @@ NexVPN ترافیک شما را در سه سطح مختلف مدیریت می‌
 ## 🏗️ کامپایل از سورس کد
 
 برای بیلد اختصاصی پروژه به ابزارهای زیر نیاز دارید:
-- زبان [Go نسخه 1.22 یا بالاتر](https://golang.org/doc/install)
+- زبان [Go نسخه 1.26 یا بالاتر](https://golang.org/doc/install)
 - [Node.js نسخه 20 به بالا](https://nodejs.org/)
 - ابزار [Wails CLI](https://wails.io/docs/gettingstarted/installation) (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.9.3`)
 

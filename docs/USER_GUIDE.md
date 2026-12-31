@@ -148,7 +148,7 @@ Share your VPN with Smart TVs, Apple TV, PlayStation, Xbox, or other laptops:
 ## 9. Backup, Cloud Sync & Nearby P2P
 
 - **Encrypted Vault Backup**: Export your entire server list, custom fragmentation settings, and credentials into an AES-256 encrypted file.
-- **GitHub Gist Sync**: Automatically synchronize your profiles across multiple computers via private GitHub Gists.
+- **Encrypted Vault Backup**: Export and restore your profiles and settings with a passphrase-encrypted AES-GCM vault.
 - **Nearby P2P Sync**: Discovers other NexVPN instances on your local network to share profiles securely over mDNS/UDP.
 
 ---

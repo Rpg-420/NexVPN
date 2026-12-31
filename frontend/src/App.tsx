@@ -110,6 +110,7 @@ export default function App() {
   const [lang, setLangState] = useState(getLanguage())
   const [theme, setThemeState] = useState(getTheme())
   const [settings, setSettings] = useState<Settings>({} as Settings)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [isDoctorOpen, setIsDoctorOpen] = useState(false)
   // Stable identity, so `MemoDashboard` is not invalidated by a new arrow
   // function on every one of the engine's once-a-second renders.
@@ -138,6 +139,7 @@ export default function App() {
     api.getSettings().then(s => {
       if (s) {
         setSettings(s)
+        setSettingsLoaded(true)
         if (s.language && (s.language === 'fa' || s.language === 'en')) {
           setLanguage(s.language)
         }
@@ -286,10 +288,14 @@ export default function App() {
   }
 
   const handleToggleConnect = async () => {
-    if (status.state === 'connected' || status.state === 'connecting') {
-      await api.disconnect()
-    } else {
-      await api.connectFastest('all')
+    try {
+      if (status.state === 'connected' || status.state === 'connecting') {
+        await api.disconnect()
+      } else {
+        await api.connectFastest('all')
+      }
+    } catch (e) {
+      console.error('Toggle connect failed:', e)
     }
   }
 
@@ -302,12 +308,14 @@ export default function App() {
   }
 
   const handleToggleProxyMode = async () => {
+    if (!settingsLoaded) return
     try {
-      const current = settings.proxy_mode || 'tun'
+      const fresh = await api.getSettings()
+      if (!fresh) return
+      const current = fresh.proxy_mode || 'tun'
       const next = current === 'tun' ? 'system_proxy' : 'tun'
-      const updated = { ...settings, proxy_mode: next }
+      const updated = { ...fresh, proxy_mode: next }
       setSettings(updated)
-      await api.saveSettings(updated)
       await api.setProxyMode(next)
     } catch (e) {
       console.error(e)
@@ -534,9 +542,14 @@ export default function App() {
             status={status}
             stats={stats}
             onCloseWidget={async () => {
-              const updated = { ...settings, show_mini_widget: false }
-              setSettings(updated)
-              await api.saveSettings(updated)
+              try {
+                const fresh = await api.getSettings()
+                const updated = { ...fresh, show_mini_widget: false }
+                setSettings(updated)
+                await api.saveSettings(updated)
+              } catch (e) {
+                console.error('Close widget failed:', e)
+              }
             }}
             onToggleConnect={async () => {
               if (isConnected || isConnecting) {

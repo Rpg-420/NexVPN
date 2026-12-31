@@ -7,7 +7,7 @@
   <p>
     <a href="https://github.com/Rpg-420/NexVPN/releases/latest"><img src="https://img.shields.io/github/v/release/Rpg-420/NexVPN?style=for-the-badge&color=00F0FF&logo=github" alt="Latest Release"></a>
     <a href="https://github.com/Rpg-420/NexVPN/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Rpg-420/NexVPN?style=for-the-badge&color=A855F7" alt="License"></a>
-    <img src="https://img.shields.io/badge/Go-1.22+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version">
+    <img src="https://img.shields.io/badge/Go-1.26+-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go Version">
     <img src="https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 18">
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-10B981?style=for-the-badge" alt="Platforms">
   </p>
@@ -57,7 +57,7 @@ Whether dealing with active SNI filtering, TLS fingerprinting, UDP throttling, D
 - **Mobile Remote Web Companion**: Control your desktop VPN from any smartphone on your local Wi-Fi via a secure, PIN-authenticated QR code.
 - **LAN Proxy Sharing**: Share encrypted tunnel access with Smart TVs, gaming consoles, and mobile devices across your local network.
 - **P2P Nearby Sync**: Auto-discover local NexVPN clients on LAN to instantly synchronize profiles and clean IP pools.
-- **Cloud Sync & Encrypted Vault**: Backup and restore profiles with AES-GCM encrypted vaults or GitHub Gist sync.
+- **Cloud Sync & Encrypted Vault**: Backup and restore profiles and settings with passphrase-encrypted AES-GCM vaults.
 - **Gaming Mode HUD**: Low-jitter UDP booster with MTU optimization and an interactive desktop Floating Mini Widget.
 - **Interactive Screen QR Scanner**: Scan proxy QR codes directly from screen regions, image files, or webcams.
 
@@ -153,7 +153,7 @@ graph TD
 ## 🏗️ Build from Source
 
 ### Prerequisites
-- [Go 1.22+](https://golang.org/doc/install)
+- [Go 1.26+](https://golang.org/doc/install)
 - [Node.js 20+ LTS](https://nodejs.org/)
 - [Wails CLI v2](https://wails.io/docs/gettingstarted/installation) (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.9.3`)
 

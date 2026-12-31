@@ -10,9 +10,8 @@ import (
 
 func TestRemoteServerAuthAndHeaderOnlyAuthorization(t *testing.T) {
 	rs := &RemoteServer{
-		authToken:   "token-123",
-		authPin:     "123456",
-		authResetAt: time.Now().Add(time.Minute),
+		authToken: "token-123",
+		authPin:   "123456",
 	}
 
 	queryReq := httptest.NewRequest("GET", "/api/status?token=token-123", nil)
@@ -44,15 +43,20 @@ func TestRemoteServerAuthAndHeaderOnlyAuthorization(t *testing.T) {
 }
 
 func TestRemoteServerAuthAttemptLimit(t *testing.T) {
-	rs := &RemoteServer{authPin: "123456", authToken: "token", authResetAt: time.Now().Add(time.Minute)}
+	rs := &RemoteServer{authPin: "123456", authToken: "token"}
+	const peer = "192.168.1.50"
 	for i := 0; i < 5; i++ {
-		if !rs.authAllowed() {
+		if !rs.authAllowed(peer) {
 			t.Fatalf("attempt %d unexpectedly rejected", i+1)
 		}
-		rs.recordAuthFailure()
+		rs.recordAuthFailure(peer)
 	}
-	if rs.authAllowed() {
+	if rs.authAllowed(peer) {
 		t.Fatal("sixth authentication attempt must be rejected")
+	}
+	// A different device must not inherit the failed attempts of this one.
+	if !rs.authAllowed("192.168.1.51") {
+		t.Fatal("failed attempts from one peer must not lock out another peer")
 	}
 }
 
@@ -62,7 +66,7 @@ func TestRemoteServerAuthAttemptLimit(t *testing.T) {
 // inside the window locked the user out of their own controller and reported
 // "Invalid PIN code" for a PIN that was right.
 func TestRemoteServerSuccessfulAuthDoesNotConsumeAttempts(t *testing.T) {
-	rs := &RemoteServer{authPin: "123456", authToken: "token", authResetAt: time.Now().Add(time.Minute)}
+	rs := &RemoteServer{authPin: "123456", authToken: "token"}
 
 	for i := 0; i < 5; i++ {
 		req := httptest.NewRequest("POST", "/api/auth", strings.NewReader(`{"pin":"123456"}`))
@@ -88,11 +92,10 @@ func TestRemoteServerSuccessfulAuthDoesNotConsumeAttempts(t *testing.T) {
 // An exhausted window must be answered with 429, and must not keep comparing
 // PINs — otherwise the rate limit only changes the error message.
 func TestRemoteServerAuthLimitReturnsTooManyRequests(t *testing.T) {
-	rs := &RemoteServer{
-		authPin:      "123456",
-		authToken:    "token",
-		authResetAt:  time.Now().Add(time.Minute),
-		authAttempts: maxAuthAttempts,
+	rs := &RemoteServer{authPin: "123456", authToken: "token"}
+	// Exhaust the budget for the address httptest.NewRequest assigns.
+	rs.authFailures = map[string]*authBucket{
+		"192.0.2.1": {attempts: maxAuthAttempts, resetAt: time.Now().Add(time.Minute)},
 	}
 
 	req := httptest.NewRequest("POST", "/api/auth", strings.NewReader(`{"pin":"123456"}`))

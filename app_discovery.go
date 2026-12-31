@@ -349,10 +349,10 @@ func (a *App) ApplyCleanIPToWARPProfiles(ip string, port int) (int, error) {
 	}
 
 	// Also update in settings
-	settings := a.store.GetSettings()
-	settings.WarpCleanIP = ip
-	settings.WarpPort = port
-	_ = a.store.SaveSettings(settings)
+	_ = a.store.UpdateSettings(func(s *config.Settings) {
+		s.WarpCleanIP = ip
+		s.WarpPort = port
+	})
 
 	return updatedCount, nil
 }
@@ -465,12 +465,11 @@ func (a *App) ApplyOptimalFragment(size string, sleep string) error {
 		return fmt.Errorf("store not initialized")
 	}
 
-	settings := a.store.GetSettings()
-	settings.FragmentEnabled = true
-	settings.FragmentSize = strings.TrimSpace(size)
-	settings.FragmentSleep = strings.TrimSpace(sleep)
-
-	return a.store.SaveSettings(settings)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		s.FragmentEnabled = true
+		s.FragmentSize = strings.TrimSpace(size)
+		s.FragmentSleep = strings.TrimSpace(sleep)
+	})
 }
 
 // DetectCurrentISP detects operator and provides tailor-made protocol recommendations

@@ -178,8 +178,10 @@ func TestPinnedCoreHashes_PopulatedAndWellFormed(t *testing.T) {
 		t.Fatal("pinnedCoreHashes is empty: every shipped core must be pinned")
 	}
 	for url, digest := range pinnedCoreHashes {
-		if !strings.HasPrefix(url, "https://github.com/") {
-			t.Errorf("pin key %q is not a GitHub canonical URL", url)
+		// GitHub release assets, plus the Wintun driver archive, which is
+		// published by its own first-party host over HTTPS.
+		if !strings.HasPrefix(url, "https://github.com/") && !strings.HasPrefix(url, "https://www.wintun.net/") {
+			t.Errorf("pin key %q is not a trusted canonical URL", url)
 		}
 		if len(digest) != 64 || !isHexString(digest) {
 			t.Errorf("pin for %q is not a 64-char hex digest: %q", url, digest)

@@ -1,5 +1,5 @@
-; Inno Setup Script for NexVPN Client v1.4.0
-; Produces NexVPN-Setup-v1.4.0-x64.exe
+; Inno Setup Script for NexVPN Client v1.4.2
+; Produces NexVPN-Setup-v1.4.2-x64.exe
 
 #define MyAppName "NexVPN"
 #define MyAppVersion "1.4.2"

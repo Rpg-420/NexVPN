@@ -76,11 +76,12 @@ func GetCoreDownloadURL(coreKey string) string {
 		return githubMirrors(primary)
 
 	case "singbox":
-		// Use latest stable v1.13.x - auto-fetched via GitHub API with hardcoded fallback
-		latestVer := fetchLatestSingBoxVersion() // e.g. "v1.14.0"
-		if latestVer == "" {
-			latestVer = "v1.14.0"
-		}
+		// Version-pinned on purpose: sing-box publishes no checksum sidecar, so
+		// pinnedCoreHashes is the only integrity anchor. A "latest" URL would
+		// make every pin go stale on the next upstream release and turn a
+		// normal update into a refused install. Bump this constant and the
+		// matching hashes in pinnedCoreHashes together.
+		latestVer := singboxPinnedVersion
 		ver := strings.TrimPrefix(latestVer, "v")
 		switch {
 		case osName == "windows" && arch == "amd64":
@@ -550,10 +551,15 @@ var errChecksumUnavailable = fmt.Errorf("no published checksum available")
 // before declaring a mismatch, so a genuine new release still installs while a
 // tampered mirror payload does not.
 var pinnedCoreHashes = map[string]string{
-	// sing-box v1.14.0 — the version bundled with NexVPN 1.4.0. sing-box
-	// publishes NO checksum sidecar (verified: .sha256/.dgst/.sha256sum all 404),
-	// so this pin is the only integrity anchor for that core.
-	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-amd64.zip": "3ffb56267da14e287be48bd10cf7e6505260125bad940b75101fbb4d5d58e5d6",
+	// sing-box v1.14.0 — publishes NO checksum sidecar (.sha256/.dgst/.sha256sum
+	// all 404), so these pins are the only integrity anchors, for every
+	// platform the downloader serves.
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-amd64.zip":   "3ffb56267da14e287be48bd10cf7e6505260125bad940b75101fbb4d5d58e5d6",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-arm64.zip":   "f58dff882b2feb022da8de41943804b38681ecab5e1f490f23602fc37e9d5dd4",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-amd64.tar.gz":  "2375de6999f4f56ab46b4fc5ddf26a6aba1d3e61a0f4e7ddec2f4690457d5f63",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-arm64.tar.gz":  "04d9b40bc98dc55b6f509ce3292145c65478f65866bea64826ebb2f382385088",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-darwin-amd64.tar.gz": "6cf26fc3501f3117cf781e9405cf5338f60add6da5affae39421af6800ebbcb4",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-darwin-arm64.tar.gz": "a150c94012ff768b7261939cd236b9c8554127f45137230295d23a5660225cc9",
 
 	// Xray-core v26.3.27 (the "latest" URL served this archive on 2026-10-21).
 	// Xray publishes a .dgst sidecar, so future upstream releases verify
@@ -563,6 +569,15 @@ var pinnedCoreHashes = map[string]string{
 	// openvpn-portable 2.5.8-19 (portapps). No sidecar published; the URL is
 	// version-pinned so this entry never goes stale.
 	"https://github.com/portapps/openvpn-portable/releases/download/2.5.8-19/openvpn-portable-win64.zip": "0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5",
+
+	// Aether v1.7.0 — version-pinned and sidecar-less, same reasoning.
+	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-windows-x86_64.zip":  "a33ad33b0563630765fc7d765da74c4f2b638b3ed161e87432ab592e944e6c65",
+	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-x86_64.tar.gz": "49b0a13a2c26d2fb331a8309d17d354a9a49d6b020fb26450ce93374caa15d6e",
+	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-arm64.tar.gz":  "ca142390a44bb1069210e926e3c9369a7b5a12ce20834c0c9b8a15ada05877af",
+	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-macos-x86_64.tar.gz": "27af650e022539f715fcfc02cfb3bb5b526f07b2411d183b97f4cb3cd4d1e77b",
+
+	// Wintun 0.14.1 driver archive, version-pinned.
+	"https://www.wintun.net/builds/wintun-0.14.1.zip": "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51",
 }
 
 // allowUnverifiedDownloads is the process-wide escape hatch for installing a
@@ -693,6 +708,68 @@ func verifyDownloadedArchive(data []byte, canonicalURL string) error {
 	return errChecksumUnavailable
 }
 
+// geoAssetDigests caches the SHA-256 digests GitHub publishes for the assets
+// of the v2ray-rules-dat release that is currently "latest".
+var (
+	geoDigestOnce sync.Once
+	geoDigests    map[string]string
+)
+
+// fetchGeoAssetDigests reads the latest release metadata from the GitHub API.
+// GitHub publishes a "sha256:..." digest per uploaded asset, which is the only
+// upstream-published hash for these files — they ship no .sha256 sidecar.
+func fetchGeoAssetDigests() map[string]string {
+	geoDigestOnce.Do(func() {
+		client := &http.Client{Timeout: 8 * time.Second}
+		req, err := http.NewRequest("GET", "https://api.github.com/repos/Loyalsoldier/v2ray-rules-dat/releases/latest", nil)
+		if err != nil {
+			return
+		}
+		req.Header.Set("User-Agent", "NexVPN")
+		req.Header.Set("Accept", "application/vnd.github+json")
+		resp, err := client.Do(req)
+		if err != nil {
+			return
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusOK {
+			return
+		}
+		var release struct {
+			Assets []struct {
+				Name   string `json:"name"`
+				Digest string `json:"digest"`
+			} `json:"assets"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+			return
+		}
+		geoDigests = make(map[string]string, len(release.Assets))
+		for _, a := range release.Assets {
+			if d := strings.TrimPrefix(a.Digest, "sha256:"); d != "" && d != a.Digest {
+				geoDigests[a.Name] = d
+			}
+		}
+	})
+	return geoDigests
+}
+
+// verifyGeoAsset checks a downloaded geo database against the upstream digest.
+// Returns errChecksumUnavailable when upstream publishes no digest (the caller
+// decides whether an unverified copy from a mirror is acceptable).
+func verifyGeoAsset(data []byte, filename string) error {
+	digests := fetchGeoAssetDigests()
+	expected, ok := digests[filename]
+	if !ok || expected == "" {
+		return errChecksumUnavailable
+	}
+	sum := sha256.Sum256(data)
+	if actual := hex.EncodeToString(sum[:]); !strings.EqualFold(actual, expected) {
+		return fmt.Errorf("SHA256 mismatch for %s: expected %s, got %s", filename, expected[:12], actual[:12])
+	}
+	return nil
+}
+
 // UpdateGeoData downloads and updates GeoIP and GeoSite routing databases
 // Fixed: uses tmp file + atomic rename, proper Body.Close, and size validation
 func UpdateGeoData() (string, error) {
@@ -739,6 +816,25 @@ func UpdateGeoData() (string, error) {
 				_ = os.Remove(tmpPath)
 				continue
 			}
+			data, readErr := os.ReadFile(tmpPath)
+			if readErr != nil {
+				_ = os.Remove(tmpPath)
+				continue
+			}
+			if verr := verifyGeoAsset(data, filename); verr != nil {
+				if verr != errChecksumUnavailable {
+					_ = os.Remove(tmpPath)
+					continue
+				}
+				// No upstream digest available: a GitHub-hosted copy is still
+				// TLS-authenticated, but a mirror's payload must not be trusted
+				// unless the user explicitly opted into unverified downloads.
+				canonical := strings.TrimSpace(strings.Split(GetCoreDownloadURL(key), ",")[0])
+				if u != canonical && !allowUnverifiedCoreDownloads() {
+					_ = os.Remove(tmpPath)
+					continue
+				}
+			}
 			// Never os.Remove(targetPath) before renaming: a failed rename would
 			// then destroy the existing good database. Keep the previous file as
 			// a .bak, swap atomically, restore on any failure.
@@ -782,16 +878,15 @@ func UpdateGeoData() (string, error) {
 func getBinDirectory() string {
 	execDir, _ := os.Executable()
 	baseDir := filepath.Dir(execDir)
-	cwd, _ := os.Getwd()
 
+	// Installation-relative only. Writing core binaries into a directory
+	// derived from the current working directory let a shortcut started from
+	// Downloads decide where an executable is installed.
 	candidates := []string{
-		filepath.Join(cwd, "build", "bin", "bin"),
 		filepath.Join(baseDir, "bin", "bin"),
 		filepath.Join(baseDir, "bin"),
-		filepath.Join(cwd, "build", "bin"),
-		filepath.Join(cwd, "bin"),
-		filepath.Join(cwd, "..", "bin"),
 		filepath.Join(baseDir, "..", "bin"),
+		filepath.Join(baseDir, "..", "..", "bin"),
 	}
 
 	for _, dir := range candidates {
@@ -996,43 +1091,6 @@ func dllName(name string) string {
 	return "lib" + name + ".so"
 }
 
-var (
-	singBoxLatestCache     string
-	singBoxLatestCacheOnce sync.Once
-)
-
-// fetchLatestSingBoxVersion queries GitHub API for latest sing-box tag (cached, 8s timeout)
-// Falls back to hardcoded v1.14.0 if API blocked or fails
-func fetchLatestSingBoxVersion() string {
-	singBoxLatestCacheOnce.Do(func() {
-		client := &http.Client{Timeout: 8 * time.Second}
-		req, err := http.NewRequest("GET", "https://api.github.com/repos/SagerNet/sing-box/releases/latest", nil)
-		if err != nil {
-			return
-		}
-		req.Header.Set("User-Agent", "NexVPN/1.4.0")
-		req.Header.Set("Accept", "application/vnd.github+json")
-		resp, err := client.Do(req)
-		if err != nil || resp.StatusCode != 200 {
-			if resp != nil {
-				_ = resp.Body.Close()
-			}
-			return
-		}
-		defer func() { _ = resp.Body.Close() }()
-		var data struct {
-			TagName string `json:"tag_name"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-			return
-		}
-		tag := strings.TrimSpace(data.TagName)
-		if tag != "" && strings.HasPrefix(tag, "v") {
-			singBoxLatestCache = tag
-		}
-	})
-	if singBoxLatestCache != "" {
-		return singBoxLatestCache
-	}
-	return "v1.14.0"
-}
+// singboxPinnedVersion is the sing-box release this build downloads and has
+// pinned digests for. Bump together with pinnedCoreHashes.
+const singboxPinnedVersion = "v1.14.0"

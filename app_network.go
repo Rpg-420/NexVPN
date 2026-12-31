@@ -48,9 +48,9 @@ func (a *App) GetLocalIPAddress() (string, error) {
 }
 
 func (a *App) ToggleAllowLan(enabled bool) error {
-	settings := a.store.GetSettings()
-	settings.AllowLan = enabled
-	return a.store.SaveSettings(settings)
+	return a.store.UpdateSettings(func(s *config.Settings) {
+		s.AllowLan = enabled
+	})
 }
 
 // ============================================================
