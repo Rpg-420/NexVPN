@@ -88,6 +88,8 @@ func GetCoreDownloadURL(coreKey string) string {
 			primary = fmt.Sprintf("https://github.com/SagerNet/sing-box/releases/download/%s/sing-box-%s-windows-amd64.zip", latestVer, ver)
 		case osName == "windows" && arch == "arm64":
 			primary = fmt.Sprintf("https://github.com/SagerNet/sing-box/releases/download/%s/sing-box-%s-windows-arm64.zip", latestVer, ver)
+		case osName == "windows" && arch == "386":
+			primary = fmt.Sprintf("https://github.com/SagerNet/sing-box/releases/download/%s/sing-box-%s-windows-386.zip", latestVer, ver)
 		case osName == "linux" && arch == "amd64":
 			primary = fmt.Sprintf("https://github.com/SagerNet/sing-box/releases/download/%s/sing-box-%s-linux-amd64.tar.gz", latestVer, ver)
 		case osName == "linux" && arch == "arm64":
@@ -139,11 +141,12 @@ func GetCoreDownloadURL(coreKey string) string {
 		}
 		return ""
 	case "openvpn":
-		if osName == "windows" {
-			primary = "https://github.com/portapps/openvpn-portable/releases/download/2.5.8-19/openvpn-portable-win64.zip"
-			return githubMirrors(primary)
-		}
-		// OpenVPN is Windows-only in this app (uses wintun driver)
+		// OpenVPN is Windows-only in this app (uses the wintun driver), and the
+		// upstream portapps release no longer publishes a zip archive (the old
+		// 2.5.8-19 URL now 404s), so there is nothing this downloader can
+		// install. The app uses an existing OpenVPN installation in
+		// "C:\Program Files\OpenVPN\bin" instead. Saying so here is better than
+		// pointing at a dead URL.
 		return ""
 	case "wintun":
 		primary = "https://www.wintun.net/builds/wintun-0.14.1.zip"
@@ -556,6 +559,7 @@ var pinnedCoreHashes = map[string]string{
 	// platform the downloader serves.
 	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-amd64.zip":   "3ffb56267da14e287be48bd10cf7e6505260125bad940b75101fbb4d5d58e5d6",
 	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-arm64.zip":   "f58dff882b2feb022da8de41943804b38681ecab5e1f490f23602fc37e9d5dd4",
+	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-windows-386.zip":     "4029547987ecd23efc551d65ea086714a2191415175201782c427048cc8615c6",
 	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-amd64.tar.gz":  "2375de6999f4f56ab46b4fc5ddf26a6aba1d3e61a0f4e7ddec2f4690457d5f63",
 	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-arm64.tar.gz":  "04d9b40bc98dc55b6f509ce3292145c65478f65866bea64826ebb2f382385088",
 	"https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-darwin-amd64.tar.gz": "6cf26fc3501f3117cf781e9405cf5338f60add6da5affae39421af6800ebbcb4",
@@ -565,10 +569,6 @@ var pinnedCoreHashes = map[string]string{
 	// Xray publishes a .dgst sidecar, so future upstream releases verify
 	// through fetchSidecarSHA256 even after this pin goes stale.
 	"https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-64.zip": "d004c39288ce9ada487c6f398c7c545f7d749e44bdfdd59dbc9f865afba4e1ad",
-
-	// openvpn-portable 2.5.8-19 (portapps). No sidecar published; the URL is
-	// version-pinned so this entry never goes stale.
-	"https://github.com/portapps/openvpn-portable/releases/download/2.5.8-19/openvpn-portable-win64.zip": "0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5",
 
 	// Aether v1.7.0 — version-pinned and sidecar-less, same reasoning.
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-windows-x86_64.zip":  "a33ad33b0563630765fc7d765da74c4f2b638b3ed161e87432ab592e944e6c65",

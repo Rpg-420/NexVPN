@@ -94,6 +94,20 @@ jobs:
             Copy-Item "wintun_temp\wintun\bin\x86\wintun.dll" -Destination "bin\wintun.dll" -Force
           }
 
+      - name: Verify Core Archive Checksums
+        shell: pwsh
+        run: |
+          $singbox = @{
+            'amd64' = '3ffb56267da14e287be48bd10cf7e6505260125bad940b75101fbb4d5d58e5d6'
+            'arm64' = 'f58dff882b2feb022da8de41943804b38681ecab5e1f490f23602fc37e9d5dd4'
+            '386'   = '4029547987ecd23efc551d65ea086714a2191415175201782c427048cc8615c6'
+          }['${{ matrix.arch }}']
+          $got = (Get-FileHash -Algorithm SHA256 'singbox.zip').Hash.ToLower()
+          if ($got -ne $singbox) { throw "sing-box archive checksum mismatch: $got" }
+          $wintun = (Get-FileHash -Algorithm SHA256 'wintun.zip').Hash.ToLower()
+          if ($wintun -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') { throw "wintun archive checksum mismatch: $wintun" }
+          Write-Host 'Core archive checksums verified'
+
       - name: Build Windows Application
         shell: pwsh
         env:
@@ -189,10 +203,14 @@ jobs:
           curl -sSL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -o bin/geosite.dat
           
           if [ "${{ matrix.arch }}" = "amd64" ]; then
-            curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-amd64.tar.gz" | tar -xz -C bin --strip-components=1 || true
+            curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-amd64.tar.gz" -o /tmp/singbox.tar.gz
+            echo "2375de6999f4f56ab46b4fc5ddf26a6aba1d3e61a0f4e7ddec2f4690457d5f63  /tmp/singbox.tar.gz" | sha256sum -c -
+            tar -xz -C bin --strip-components=1 -f /tmp/singbox.tar.gz
             curl -sSL "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip" -o /tmp/xray.zip && unzip -q /tmp/xray.zip xray -d bin/
           else
-            curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-arm64.tar.gz" | tar -xz -C bin --strip-components=1 || true
+            curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-linux-arm64.tar.gz" -o /tmp/singbox.tar.gz
+            echo "04d9b40bc98dc55b6f509ce3292145c65478f65866bea64826ebb2f382385088  /tmp/singbox.tar.gz" | sha256sum -c -
+            tar -xz -C bin --strip-components=1 -f /tmp/singbox.tar.gz
             curl -sSL "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-arm64-v8a.zip" -o /tmp/xray.zip && unzip -q /tmp/xray.zip xray -d bin/
           fi
           chmod +x bin/sing-box bin/xray || true
@@ -295,7 +313,11 @@ jobs:
           mkdir -p bin
           curl -sSL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -o bin/geoip.dat
           curl -sSL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -o bin/geosite.dat
-          curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-darwin-universal.tar.gz" | tar -xz -C bin --strip-components=1 || true
+          # There is no darwin-universal archive upstream; the amd64 build runs
+          # natively on Intel and through Rosetta on Apple Silicon.
+          curl -sSL "https://github.com/SagerNet/sing-box/releases/download/v1.14.0/sing-box-1.14.0-darwin-amd64.tar.gz" -o /tmp/singbox.tar.gz
+          echo "6cf26fc3501f3117cf781e9405cf5338f60add6da5affae39421af6800ebbcb4  /tmp/singbox.tar.gz" | sha256sum -c -
+          tar -xz -C bin --strip-components=1 -f /tmp/singbox.tar.gz
           chmod +x bin/sing-box || true
 
       - name: Build macOS Universal App
