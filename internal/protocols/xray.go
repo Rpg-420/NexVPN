@@ -106,15 +106,21 @@ func (a *XrayAdapter) Start(ctx context.Context, configContent string) error {
 	_ = tmpFile.Close()
 
 	binDir := filepath.Dir(xrayBin)
-	cmd := exec.CommandContext(ctx, xrayBin, "run", "-config", tmpPath)
-	cmd.Dir = binDir
-	PrepareHiddenCmd(cmd)
-
-	cmd.Env = append(os.Environ(),
+	coreEnv := append(os.Environ(),
 		"xray.location.asset="+binDir,
 		"XRAY_LOCATION_ASSET="+binDir,
 		"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 	)
+	if err := validateCoreConfig(ctx, xrayBin, []string{"run", "-test", "-config", tmpPath}, coreEnv); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("xray rejected the generated config: %w", err)
+	}
+
+	cmd := exec.CommandContext(ctx, xrayBin, "run", "-config", tmpPath)
+	cmd.Dir = binDir
+	PrepareHiddenCmd(cmd)
+
+	cmd.Env = coreEnv
 
 	// A fresh log merger per process: repeat counts from a previous core must
 	// never be attributed to this one.

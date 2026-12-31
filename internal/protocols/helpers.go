@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"nexvpn/internal/sysproc"
 )
@@ -39,6 +41,33 @@ func FindFreePort(preferredPort int) int {
 }
 
 type LoggerFunc func(level, message, source string)
+
+// validateCoreConfig runs the core's own config checker (`sing-box check` /
+// `xray -test`) before the tunnel is launched.
+//
+// The generated configs are built from user-supplied profiles and subscription
+// nodes, so a malformed field used to surface only as "core exited with status
+// 1" after a full start attempt. The checker turns that into the exact line the
+// core objects to, before any TUN adapter, proxy or firewall rule is touched.
+func validateCoreConfig(ctx context.Context, bin string, args []string, env []string) error {
+	checkCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(checkCtx, bin, args...)
+	cmd.Env = env
+	PrepareHiddenCmd(cmd)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	msg := strings.TrimSpace(stripCoreANSI(string(out)))
+	if len(msg) > 800 {
+		msg = msg[:800] + "..."
+	}
+	if msg == "" {
+		return fmt.Errorf("config check failed: %w", err)
+	}
+	return fmt.Errorf("%s", msg)
+}
 
 // PrepareHiddenCmd ensures that on Windows no console / CMD window ever pops up
 func PrepareHiddenCmd(cmd *exec.Cmd) *exec.Cmd {

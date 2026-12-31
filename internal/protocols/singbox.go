@@ -125,6 +125,24 @@ func (a *SingBoxAdapter) Start(ctx context.Context, configContent string) error 
 	_ = tmpFile.Close()
 
 	binDir := filepath.Dir(sbBin)
+	coreEnv := append(os.Environ(),
+		"ENABLE_DEPRECATED_MISSING_DOMAIN_RESOLVER=true",
+		"ENABLE_DEPRECATED_SPECIAL_OUTBOUNDS=true",
+		"ENABLE_DEPRECATED_WIREGUARD_OUTBOUND=true",
+		"ENABLE_DEPRECATED_LEGACY_DNS_SERVERS=true",
+		"ENABLE_DEPRECATED_LEGACY_DNS_FAKEIP_OPTIONS=true",
+		"ENABLE_DEPRECATED_FAKEIP=true",
+		"ENABLE_DEPRECATED_LEGACY_INBOUND=true",
+		"ENABLE_DEPRECATED_INBOUND=true",
+		"ENABLE_DEPRECATED_TUN=true",
+		"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=/dev/null", // Prevent sing-box from triggering NetworkManager Polkit route prompt
+	)
+	if err := validateCoreConfig(ctx, sbBin, []string{"check", "-c", tmpPath}, coreEnv); err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("sing-box rejected the generated config: %w", err)
+	}
+
 	cmdArgs := []string{"run", "-c", tmpPath, "-D", binDir}
 	var cmd *exec.Cmd
 	var lockFilePath string
@@ -170,20 +188,8 @@ func (a *SingBoxAdapter) Start(ctx context.Context, configContent string) error 
 	// core version: a sing-box release that removes the compatibility shim will
 	// make the app fail to start its tunnel. When upgrading the bundled core,
 	// migrate the config generator (BuildSingBoxConfig in internal/parser) to the
-	// current schema and drop the corresponding flag below.
-	cmd.Env = append(os.Environ(),
-		"ENABLE_DEPRECATED_MISSING_DOMAIN_RESOLVER=true",
-		"ENABLE_DEPRECATED_SPECIAL_OUTBOUNDS=true",
-		"ENABLE_DEPRECATED_WIREGUARD_OUTBOUND=true",
-		"ENABLE_DEPRECATED_LEGACY_DNS_SERVERS=true",
-		"ENABLE_DEPRECATED_LEGACY_DNS_FAKEIP_OPTIONS=true",
-		"ENABLE_DEPRECATED_FAKEIP=true",
-		"ENABLE_DEPRECATED_LEGACY_INBOUND=true",
-		"ENABLE_DEPRECATED_INBOUND=true",
-		"ENABLE_DEPRECATED_TUN=true",
-		"PATH="+binDir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=/dev/null", // Prevent sing-box from triggering NetworkManager Polkit route prompt
-	)
+	// current schema and drop the corresponding flag above.
+	cmd.Env = coreEnv
 	PrepareHiddenCmd(cmd)
 
 	stdout, err := cmd.StdoutPipe()
