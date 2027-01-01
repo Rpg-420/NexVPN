@@ -81,7 +81,7 @@ export default function CloudSyncModal({ isOpen, onClose }: Props) {
         setImportStatus(null)
         setImportPayload('')
       }, 2500)
-    } catch (err: any) {
+    } catch {
       setImportStatus('error')
     }
   }

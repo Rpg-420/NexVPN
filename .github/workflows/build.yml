@@ -44,6 +44,10 @@ jobs:
         working-directory: frontend
         run: npm test -- --run
 
+      - name: Frontend Lint (eslint)
+        working-directory: frontend
+        run: npm run lint
+
       - name: Go Vet
         run: go vet ./...
 
@@ -105,6 +109,10 @@ jobs:
       - name: Frontend Unit Tests (vitest)
         working-directory: frontend
         run: npm test -- --run
+
+      - name: Frontend Lint (eslint)
+        working-directory: frontend
+        run: npm run lint
 
       - name: Go Vet
         run: go vet ./...

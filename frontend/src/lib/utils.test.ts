@@ -13,7 +13,7 @@ import {
 describe('cn', () => {
   it('merges classes and resolves Tailwind conflicts (later wins)', () => {
     expect(cn('p-2', 'p-4')).toBe('p-4')
-    expect(cn('text-red-500', false && 'hidden', 'text-blue-500')).toBe('text-blue-500')
+    expect(cn('text-red-500', undefined, 'text-blue-500')).toBe('text-blue-500')
   })
 })
 

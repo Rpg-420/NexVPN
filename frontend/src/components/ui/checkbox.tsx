@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
  * has no indeterminate-state requirement anywhere in this app.
  */
 const Checkbox = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, type, ...props }, ref) => (
+  ({ className, type: _type, ...props }, ref) => (
     <input ref={ref} type="checkbox" className={cn('', className)} {...props} />
   )
 )

@@ -233,7 +233,7 @@ export function resolveLocationInfo(
 ): LocationInfo | null {
   if (!serverCountry && !serverName) return null
 
-  const nameHaystack = `${serverName || ''} ${serverCountry || ''}`.toLowerCase().replace(/[\-_]/g, ' ')
+  const nameHaystack = `${serverName || ''} ${serverCountry || ''}`.toLowerCase().replace(/[_-]/g, ' ')
 
   // 1. Check exact city keywords first for premier accuracy
   for (const [key, loc] of Object.entries(CITY_MAP)) {

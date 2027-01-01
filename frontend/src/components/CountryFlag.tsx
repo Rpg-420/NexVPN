@@ -192,7 +192,7 @@ export function resolveCountryISO(codeOrName?: string): string {
   }
 
   // Bracket match: [DE], (US), | AL |, DE - ...
-  const bracketMatch = text.match(/[\[\(\|\s]([a-zA-Z]{2})[\]\)\|\s:-]/)
+  const bracketMatch = text.match(/[[(|\s]([a-zA-Z]{2})[\])|\s:-]/)
   if (bracketMatch && COUNTRY_MAP[bracketMatch[1].toLowerCase()]) {
     return bracketMatch[1].toLowerCase()
   }
@@ -214,7 +214,7 @@ export function cleanServerName(name?: string): string {
   if (!name) return ''
   let clean = name.replace(/\p{Regional_Indicator}{2}/gu, '')
   clean = clean.replace(/[\u{1F300}-\u{1F9FF}]/gu, '')
-  clean = clean.replace(/^[[\[\(\|\s]*[a-zA-Z]{2}[\]\)\|\s:-]+/, '')
+  clean = clean.replace(/^[[(|\s]*[a-zA-Z]{2}[\])|\s:-]+/, '')
   return clean.trim() || name
 }
 

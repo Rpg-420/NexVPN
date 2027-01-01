@@ -405,7 +405,7 @@ export default function V2RayPage({ status, onStatusChange }: Props) {
     return Array.from(local).sort((a, b) => a.localeCompare(b))
   }, [profiles, backendGroups])
 
-  let filtered = profiles.filter(p => {
+  const filtered = profiles.filter(p => {
     const matchSearch =
       !search ||
       p.name.toLowerCase().includes(search.toLowerCase()) ||
