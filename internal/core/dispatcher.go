@@ -181,6 +181,21 @@ func (d *SmartCoreDispatcher) Decide(profile *config.Profile, settings config.Se
 		}, nil
 	}
 
+	// 1a-2. MasterDnsVPN DNS tunnel profile.
+	if profile.Protocol == config.ProtocolMasterDNS || profile.Category == config.CategoryMasterDNS {
+		adapter, err := protocols.NewAdapter(config.ProtocolMasterDNS)
+		if err != nil {
+			return nil, fmt.Errorf("masterdns adapter error: %w", err)
+		}
+		return &DispatchDecision{
+			CoreProtocol:  config.ProtocolMasterDNS,
+			ConfigContent: profile.ConfigContent,
+			Adapter:       adapter,
+			CoreName:      "MasterDnsVPN DNS Tunnel",
+			Description:   "ARQ-over-DNS tunnel with resolver balancing for blackout networks",
+		}, nil
+	}
+
 	// 1b. AmneziaWG .conf Profile.
 	//
 	// sing-box and xray do not implement the AmneziaWG obfuscated handshake

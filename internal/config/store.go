@@ -41,6 +41,7 @@ const (
 	ProtocolPsiphon    Protocol = "psiphon"
 	ProtocolAmneziaWG  Protocol = "amneziawg"
 	ProtocolSlipstream Protocol = "slipstream"
+	ProtocolMasterDNS  Protocol = "masterdns"
 )
 
 type ProfileCategory string
@@ -52,6 +53,7 @@ const (
 	CategoryAether        ProfileCategory = "aether"
 	CategoryPsiphon       ProfileCategory = "psiphon"
 	CategorySlipstream    ProfileCategory = "slipstream"
+	CategoryMasterDNS     ProfileCategory = "masterdns"
 )
 
 type Profile struct {
@@ -644,6 +646,8 @@ func InferCategory(proto Protocol) ProfileCategory {
 		return CategoryOpenVPN
 	case ProtocolSlipstream:
 		return CategorySlipstream
+	case ProtocolMasterDNS:
+		return CategoryMasterDNS
 	default:
 		return CategoryV2Ray
 	}

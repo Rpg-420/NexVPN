@@ -41,6 +41,8 @@ func NewAdapter(protocol config.Protocol) (ProtocolAdapter, error) {
 		return NewAmneziaWGAdapter(), nil
 	case config.ProtocolSlipstream:
 		return NewSlipstreamAdapter(), nil
+	case config.ProtocolMasterDNS:
+		return NewMasterDNSAdapter(), nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", protocol)
 	}

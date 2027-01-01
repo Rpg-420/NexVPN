@@ -69,6 +69,7 @@ var udpOnlyProtocols = map[config.Protocol]bool{
 	config.ProtocolAether:     true,
 	config.ProtocolPsiphon:    true,
 	config.ProtocolSlipstream: true,
+	config.ProtocolMasterDNS:  true,
 }
 
 // isLoopbackHost reports whether a profile points back at this machine.

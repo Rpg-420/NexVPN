@@ -352,6 +352,10 @@ export const api = {
     callGo<Profile>('GenerateSlipstreamProfile', domain, resolver, congestion),
   connectSlipstream: (domain: string, resolver: string, congestion: string) =>
     callGo<void>('ConnectSlipstream', domain, resolver, congestion),
+  generateMasterDNSProfile: (domain: string, method: number, key: string, resolvers: string) =>
+    callGo<Profile>('GenerateMasterDNSProfile', domain, method, key, resolvers),
+  connectMasterDNS: (domain: string, method: number, key: string, resolvers: string) =>
+    callGo<void>('ConnectMasterDNS', domain, method, key, resolvers),
 
   // Service Unblock Matrix & AI / Streaming Checker
   checkServiceUnblock: () =>
