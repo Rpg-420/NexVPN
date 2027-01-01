@@ -24,7 +24,6 @@ import {
   X,
   Palette,
   Gamepad2,
-  Volume2,
   Keyboard,
   Network,
   Lock,
@@ -40,8 +39,7 @@ import { api } from '../lib/api'
 import AutomationPanel from '../components/AutomationPanel'
 import DiagnosticsPanel from '../components/DiagnosticsPanel'
 import { t, setLanguage, getLanguage, type Language } from '../lib/i18n'
-import { THEMES, getTheme, applyTheme, Theme } from '../lib/theme'
-import { sound } from '../lib/sound'
+import { getTheme, applyTheme, Theme } from '../lib/theme'
 import { reportFailure } from '../lib/utils'
 import { useTimers } from '../lib/useTimers'
 import type {
@@ -56,6 +54,9 @@ import type {
 } from '../types'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { SettingRow, SettingMatchContext } from './settings/SettingRow'
+import AppsTab from './settings/AppsTab'
+import AppearanceTab from './settings/AppearanceTab'
 
 function errorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) return err.message
@@ -116,13 +117,6 @@ interface SettingsPageProps {
    */
   connectionState?: ConnectionState
 }
-
-/**
- * Lets every SettingRow report whether it currently matches the search query,
- * so the page can show a "no results" hint without duplicating the label text
- * in a separate registry.
- */
-const SettingMatchContext = React.createContext<((id: string, match: boolean) => void) | null>(null)
 
 export default function SettingsPage({ onSettingsSaved, connectionState }: SettingsPageProps = {}) {
   const [settings, setSettings] = useState<Settings>(defaultSettings)
@@ -1690,230 +1684,28 @@ export default function SettingsPage({ onSettingsSaved, connectionState }: Setti
 
         {/* TAB 3: Per-App Split Tunneling */}
         {activeTab === 'apps' && (
-          <div className="space-y-4">
-            <div className="section">
-              <div className="section-title">
-                <Split size={13} style={{ display: 'inline', marginInlineEnd: 6, color: 'hsl(var(--info))' }} />
-                {t('sec_split_tunneling')}
-              </div>
-              <Card >
-                <div style={{ padding: 0 }}>
-                  <SettingRow
-                    id="app-routing-mode"
-                    icon={<Layers size={16} />}
-                    label={t('app_routing_label')}
-                    description={t('app_routing_desc')}
-                    query={query}
-                    control={
-                      <select
-                        id="app-routing-select"
-                        className="form-control"
-                        style={{ width: '250px', fontSize: '12px' }}
-                        value={settings.app_routing_mode || 'all'}
-                        onChange={e => update('app_routing_mode', e.target.value)}
-                      >
-                        <option value="all">{t('app_mode_all')}</option>
-                        <option value="proxy_selected">{t('app_mode_proxy_selected')}</option>
-                        <option value="bypass_selected">{t('app_mode_bypass_selected')}</option>
-                      </select>
-                    }
-                  />
-
-                  {settings.app_routing_mode !== 'all' && (
-                    <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--color-border)' }}>
-                      <div className="text-xs font-semibold text-foreground mb-2">{t('popular_apps_title')}</div>
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {popularApps.map(app => {
-                          const isSelected = (settings.selected_apps || []).includes(app.exe)
-                          return (
-                            <button
-                              key={app.exe}
-                              type="button"
-                              onClick={() => toggleApp(app.exe)}
-                              className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition ${isSelected
-                                ? 'bg-info/20 border-primary text-primary'
-                                : 'bg-card/80 border-border text-muted-foreground hover:text-foreground'
-                                }`}
-                            >
-                              {isSelected ? '✓ ' : '+ '} {app.name}
-                            </button>
-                          )
-                        })}
-                      </div>
-
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          placeholder={t('custom_app_placeholder')}
-                          className="form-control font-mono"
-                          style={{ fontSize: '12px', flex: 1 }}
-                          value={newAppInput}
-                          onChange={e => setNewAppInput(e.target.value)}
-                          onKeyDown={e => e.key === 'Enter' && addCustomApp()}
-                        />
-                        <Button variant="secondary" size="sm" type="button" onClick={addCustomApp}>
-                          <Plus size={14} /> {t('add_app_btn')}
-                        </Button>
-                      </div>
-
-                      {(settings.selected_apps || []).length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-3">
-                          {settings.selected_apps?.map(exe => (
-                            <span
-                              key={exe}
-                              className="inline-flex items-center gap-1.5 bg-card text-foreground px-2.5 py-1 rounded-md text-xs font-mono border border-border"
-                            >
-                              {exe}
-                              <X
-                                size={12}
-                                className="cursor-pointer hover:text-destructive"
-                                onClick={() => toggleApp(exe)}
-                              />
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Card>
-            </div>
-          </div>
+          <AppsTab
+            settings={settings}
+            update={update}
+            query={query}
+            popularApps={popularApps}
+            toggleApp={toggleApp}
+            newAppInput={newAppInput}
+            setNewAppInput={setNewAppInput}
+            addCustomApp={addCustomApp}
+          />
         )}
 
         {/* TAB 4: Appearance & UI Themes */}
         {activeTab === 'appearance' && (
-          <div className="space-y-4">
-            <div className="section">
-              <div className="section-title">
-                <Palette size={13} style={{ display: 'inline', marginInlineEnd: 6, color: 'var(--color-accent)' }} />
-                {t('sec_appearance')}
-              </div>
-              <Card >
-                <div style={{ padding: 0 }}>
-                  {/* Language Selector */}
-                  <SettingRow
-                    id="language-select-row"
-                    icon={<Globe size={16} />}
-                    label={t('language_label')}
-                    description={t('language_desc')}
-                    query={query}
-                    control={
-                      <select
-                        id="language-select"
-                        className="form-control"
-                        style={{ width: '180px', fontSize: '13px' }}
-                        value={getLanguage()}
-                        onChange={e => update('language', e.target.value)}
-                      >
-                        <option value="fa">{t('lang_fa')}</option>
-                        <option value="en">{t('lang_en')}</option>
-                      </select>
-                    }
-                  />
-
-                  {/* Floating Mini-Widget Toggle */}
-                  <SettingRow
-                    id="show-mini-widget-row"
-                    icon={<Sparkles size={16} />}
-                    label={t('show_mini_widget_label')}
-                    description={t('show_mini_widget_desc')}
-                    query={query}
-                    control={
-                      <label className="toggle">
-                        <input
-                          type="checkbox"
-                          checked={!!settings.show_mini_widget}
-                          onChange={e => update('show_mini_widget', e.target.checked)}
-                        />
-                        <span className="toggle-slider" />
-                      </label>
-                    }
-                  />
-
-                  {/* Futuristic Audio Effects */}
-                  <SettingRow
-                    id="sound-effects-row"
-                    icon={<Volume2 size={16} />}
-                    label={t('sound_effects_label')}
-                    description={t('sound_effects_desc')}
-                    query={query}
-                    control={
-                      <label className="toggle">
-                        <input
-                          type="checkbox"
-                          checked={settings.sound_effects_enabled !== false}
-                          onChange={e => {
-                            update('sound_effects_enabled', e.target.checked)
-                            sound.setEnabled(e.target.checked)
-                            if (e.target.checked) sound.playSuccess()
-                          }}
-                        />
-                        <span className="toggle-slider" />
-                      </label>
-                    }
-                  />
-
-                  {/* 2026 Trend Themes Palette */}
-                  <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--color-border)' }}>
-                    <div className="flex items-center gap-3 mb-3">
-                      <div style={{ color: 'var(--color-accent-light)' }}>
-                        <Palette size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--color-text-primary)' }}>
-                          {t('theme_label')}
-                        </div>
-                        <div className="text-xs text-muted-foreground" style={{ marginTop: '2px' }}>
-                          {t('theme_desc')}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 mt-3">
-                      {THEMES.map(th => {
-                        const isSelected = selectedTheme === th.id
-                        return (
-                          <button
-                            key={th.id}
-                            type="button"
-                            onClick={() => handleThemeSelect(th.id)}
-                            className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-start transition ${isSelected
-                              ? 'border-primary bg-primary/15 shadow-sm'
-                              : 'border-border bg-card/60 hover:border-border'
-                              }`}
-                            style={{
-                              borderColor: isSelected ? 'var(--color-accent)' : undefined,
-                              background: isSelected ? 'var(--color-bg-card-hover)' : undefined,
-                            }}
-                          >
-                            <div
-                              className="w-5 h-5 rounded-full border shadow-inner flex-shrink-0"
-                              style={{
-                                background: th.bgPreview,
-                                borderColor: th.borderPreview,
-                                boxShadow: `0 0 8px ${th.accentColor}40`,
-                              }}
-                            />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold truncate" style={{ color: 'var(--color-text-primary)' }}>
-                                {currentLang === 'fa' ? th.nameFa : th.nameEn}
-                              </div>
-                              {isSelected && (
-                                <div className="text-[10px] text-primary font-semibold" style={{ color: 'var(--color-accent-light)' }}>
-                                  ✓ Active
-                                </div>
-                              )}
-                            </div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
+          <AppearanceTab
+            settings={settings}
+            update={update}
+            query={query}
+            selectedTheme={selectedTheme}
+            currentLang={currentLang}
+            handleThemeSelect={handleThemeSelect}
+          />
         )}
 
         {/* TAB 5: System, Core Binaries & Maintenance */}
@@ -2812,59 +2604,3 @@ export default function SettingsPage({ onSettingsSaved, connectionState }: Setti
   )
 }
 
-function SettingRow({
-  id,
-  icon,
-  label,
-  description,
-  control,
-  query,
-}: {
-  id: string
-  icon: React.ReactNode
-  label: string
-  description: string
-  control: React.ReactNode
-  /** When non-empty, the row is hidden unless label/description match. */
-  query?: string
-}) {
-  const report = React.useContext(SettingMatchContext)
-  const q = (query ?? '').trim().toLowerCase()
-  const matches = !q || `${label} ${description}`.toLowerCase().includes(q)
-
-  React.useEffect(() => {
-    if (report) report(id, matches)
-    return () => {
-      if (report) report(id, false)
-    }
-  }, [report, id, matches])
-
-  if (!matches) return null
-  return (
-    <div
-      id={id}
-      className="setting-row"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '18px 20px',
-        borderBottom: '1px solid var(--color-border)',
-        gap: '16px',
-      }}
-    >
-      <div className="flex items-center gap-3">
-        <div style={{ color: 'var(--color-accent-light)' }}>{icon}</div>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--color-text-primary)' }}>
-            {label}
-          </div>
-          <div className="text-xs text-muted-foreground" style={{ marginTop: '2px' }}>
-            {description}
-          </div>
-        </div>
-      </div>
-      <div>{control}</div>
-    </div>
-  )
-}
