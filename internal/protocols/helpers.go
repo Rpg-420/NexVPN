@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -66,7 +67,7 @@ func validateCoreConfig(ctx context.Context, bin string, args []string, env []st
 	if msg == "" {
 		return fmt.Errorf("config check failed: %w", err)
 	}
-	return fmt.Errorf("%s", msg)
+	return errors.New(msg)
 }
 
 // PrepareHiddenCmd ensures that on Windows no console / CMD window ever pops up

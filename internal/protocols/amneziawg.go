@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/amnezia-vpn/amneziawg-go/conn"
 	"github.com/amnezia-vpn/amneziawg-go/device"
@@ -48,11 +47,11 @@ func wgKeyToHex(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	raw, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
-		if raw2, err2 := base64.RawStdEncoding.DecodeString(value); err2 == nil {
-			raw, err = raw2, nil
-		} else {
+		raw2, err2 := base64.RawStdEncoding.DecodeString(value)
+		if err2 != nil {
 			return "", fmt.Errorf("invalid WireGuard key %q: %w", value, err)
 		}
+		raw = raw2
 	}
 	if len(raw) != 32 {
 		return "", fmt.Errorf("invalid WireGuard key: expected 32 bytes, got %d", len(raw))
@@ -213,12 +212,7 @@ type AmneziaWGAdapter struct {
 	iface    string
 	endpoint string
 	running  bool
-	started  time.Time
 	logger   LoggerFunc
-	onExit   OnExitFunc
-
-	bytesRx int64
-	bytesTx int64
 }
 
 // NewAmneziaWGAdapter creates an adapter around the amneziawg-go device.
@@ -236,11 +230,9 @@ func (a *AmneziaWGAdapter) SetLogger(fn LoggerFunc) {
 	a.mu.Unlock()
 }
 
-func (a *AmneziaWGAdapter) SetOnExit(fn OnExitFunc) {
-	a.mu.Lock()
-	a.onExit = fn
-	a.mu.Unlock()
-}
+// SetOnExit is part of the ProtocolAdapter contract. The in-process device has
+// no process to exit; failures surface through Start and the log.
+func (a *AmneziaWGAdapter) SetOnExit(_ OnExitFunc) {}
 
 func (a *AmneziaWGAdapter) log(level, msg string) {
 	a.mu.RLock()
@@ -328,9 +320,6 @@ func (a *AmneziaWGAdapter) Start(ctx context.Context, configContent string) erro
 	a.iface = actualName
 	a.endpoint = endpointHost
 	a.running = true
-	a.started = time.Now()
-	a.bytesRx = 0
-	a.bytesTx = 0
 	a.mu.Unlock()
 
 	a.log("info", fmt.Sprintf("AmneziaWG interface %s is up (endpoint %s)", actualName, cfg.endpoint))
@@ -398,9 +387,5 @@ func (a *AmneziaWGAdapter) GetStats() (int64, int64, error) {
 			}
 		}
 	}
-	a.mu.Lock()
-	a.bytesRx = rx
-	a.bytesTx = tx
-	a.mu.Unlock()
 	return rx, tx, nil
 }
