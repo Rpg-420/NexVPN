@@ -148,6 +148,28 @@ func (d *SmartCoreDispatcher) Decide(profile *config.Profile, settings config.Se
 		}, nil
 	}
 
+	// 1b. AmneziaWG .conf Profile.
+	//
+	// sing-box and xray do not implement the AmneziaWG obfuscated handshake
+	// (the junk-packet/magic-header fields), so these profiles are handled by
+	// the in-process amneziawg-go adapter instead of being rewritten into a
+	// sing-box WireGuard outbound that would silently connect as plain
+	// WireGuard — or fail config validation.
+	if strings.Contains(profile.ConfigContent, "[Interface]") &&
+		(profile.Protocol == config.ProtocolAmneziaWG || parser.HasAmneziaWGParameters(profile.ConfigContent)) {
+		adapter, err := protocols.NewAdapter(config.ProtocolAmneziaWG)
+		if err != nil {
+			return nil, fmt.Errorf("amneziawg adapter error: %w", err)
+		}
+		return &DispatchDecision{
+			CoreProtocol:  config.ProtocolAmneziaWG,
+			ConfigContent: profile.ConfigContent,
+			Adapter:       adapter,
+			CoreName:      "AmneziaWG Core",
+			Description:   "In-process AmneziaWG obfuscated WireGuard tunnel (Wintun/TUN)",
+		}, nil
+	}
+
 	// 2. WireGuard / WARP .conf Profile
 	if (profile.Protocol == config.ProtocolWireGuard || profile.Protocol == config.ProtocolWARP || profile.Category == config.CategoryWireGuardWarp) && strings.Contains(profile.ConfigContent, "[Interface]") {
 		outbound, host, err := parser.ParseWireGuardConf(profile.ConfigContent)

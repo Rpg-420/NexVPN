@@ -72,6 +72,7 @@ export function formatRelative(isoString: string): string {
 export function getProtocolName(p: Protocol): string {
   switch (p) {
     case 'wireguard': return 'WireGuard'
+    case 'amneziawg': return 'AmneziaWG'
     case 'xray': return 'Xray-core'
     case 'singbox': return 'Sing-box'
     case 'openvpn': return 'OpenVPN'
@@ -84,6 +85,7 @@ export function getProtocolName(p: Protocol): string {
 export function getProtocolEmoji(p: Protocol): string {
   switch (p) {
     case 'wireguard': return '⚡'
+    case 'amneziawg': return '🛡️'
     case 'xray': return '🔮'
     case 'singbox': return '📦'
     case 'openvpn': return '🔒'
@@ -96,6 +98,7 @@ export function getProtocolEmoji(p: Protocol): string {
 export function getProtocolColor(p: Protocol): string {
   switch (p) {
     case 'wireguard': return '#00ADD8'
+    case 'amneziawg': return '#6366F1'
     case 'xray': return '#7C3AED'
     case 'singbox': return '#10B981'
     case 'openvpn': return '#F59E0B'

@@ -270,7 +270,7 @@ export default function EditProfileModal({ isOpen, profile, onClose, onSaved, on
           )}
 
           {/* WARP Clean IP if applicable */}
-          {(profile.protocol === 'warp' || profile.protocol === 'wireguard') && (
+          {(profile.protocol === 'warp' || profile.protocol === 'wireguard' || profile.protocol === 'amneziawg') && (
             <div>
               <label className="text-xs font-semibold text-muted-foreground block mb-1.5 flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-warning" />

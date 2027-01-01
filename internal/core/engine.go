@@ -642,7 +642,7 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 				// same line, which only adds a few seconds and a second, differently
 				// worded error. Retrying helps for adapter faults, not for a config
 				// the core cannot parse.
-				if targetProtocol != config.ProtocolOpenVPN && !isConfigDecodeError(err) {
+				if targetProtocol != config.ProtocolOpenVPN && targetProtocol != config.ProtocolAmneziaWG && !isConfigDecodeError(err) {
 					e.AddLog("warning", fmt.Sprintf("TUN Adapter startup failed (%v). Auto-falling back to System Proxy mode...", err), "engine")
 					diary.Log("connect", "fallback", "from", "tun", "to", "system_proxy", "reason", err.Error())
 
@@ -775,7 +775,11 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 		if abortIfCoreDead("post-spawn") {
 			return
 		}
-		if targetProtocol == config.ProtocolOpenVPN {
+		if targetProtocol == config.ProtocolAmneziaWG {
+			// In-process TUN tunnel built by AmneziaWGAdapter.Start; there is no
+			// local SOCKS inbound to probe.
+			e.AddLog("info", "AmneziaWG TUN tunnel active", "engine")
+		} else if targetProtocol == config.ProtocolOpenVPN {
 			// OpenVPN is a Layer-3 TUN adapter tunnel and does not open a local SOCKS port (10808).
 			// OpenVPNAdapter.Start has already verified "Initialization Sequence Completed".
 			// Verify adapter status without prematurely aborting established tunnels.
@@ -968,21 +972,25 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 		if mode == "" {
 			mode = "tun"
 		}
-		if targetProtocol == config.ProtocolOpenVPN {
+		if targetProtocol == config.ProtocolOpenVPN || targetProtocol == config.ProtocolAmneziaWG {
 			_ = sysproxy.ClearSystemProxy()
-			// Report the driver the tunnel is really on. OpenVPN silently retries
-			// with tap-windows6 whenever Wintun is unusable, and the previous
-			// version announced "Wintun" unconditionally — so the log claimed a
-			// Wintun tunnel while the adapter in use was a TAP device
-			// (Ethernet 2), which sends anyone debugging a routing problem after
-			// the wrong interface.
-			driverLabel := "Wintun"
-			if d, ok := adapter.(interface{ ActiveDriver() string }); ok {
-				if active := d.ActiveDriver(); active != "" && active != "wintun" {
-					driverLabel = active
+			if targetProtocol == config.ProtocolAmneziaWG {
+				e.AddLog("info", "AmneziaWG TUN Adapter Active (Full-System Routing through obfuscated WireGuard)", "engine")
+			} else {
+				// Report the driver the tunnel is really on. OpenVPN silently retries
+				// with tap-windows6 whenever Wintun is unusable, and the previous
+				// version announced "Wintun" unconditionally — so the log claimed a
+				// Wintun tunnel while the adapter in use was a TAP device
+				// (Ethernet 2), which sends anyone debugging a routing problem after
+				// the wrong interface.
+				driverLabel := "Wintun"
+				if d, ok := adapter.(interface{ ActiveDriver() string }); ok {
+					if active := d.ActiveDriver(); active != "" && active != "wintun" {
+						driverLabel = active
+					}
 				}
+				e.AddLog("info", fmt.Sprintf("OpenVPN Direct TUN Adapter Active (Full-System Routing with %s)", driverLabel), "engine")
 			}
-			e.AddLog("info", fmt.Sprintf("OpenVPN Direct TUN Adapter Active (Full-System Routing with %s)", driverLabel), "engine")
 		} else {
 			// A sing-box TUN adapter already carries the machine's traffic, so the
 			// system proxy is a *second* path rather than a requirement — and for
@@ -1013,7 +1021,7 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 			}
 		}
 
-		if mode == "tun" {
+		if mode == "tun" && targetProtocol != config.ProtocolAmneziaWG {
 			func() {
 				time.Sleep(1 * time.Second)
 				optimalMTU := settings.CustomMTU
@@ -1053,7 +1061,7 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 
 		// Start Smart Health Monitor for proxy protocols
 		var hm *HealthMonitor
-		if targetProtocol != config.ProtocolOpenVPN {
+		if targetProtocol != config.ProtocolOpenVPN && targetProtocol != config.ProtocolAmneziaWG {
 			hm = NewHealthMonitor("http://cp.cloudflare.com/generate_204", 10808)
 			hm.SetCallback(func(hs HealthStatus) {
 				e.emitHealth(hs)

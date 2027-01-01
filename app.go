@@ -360,6 +360,7 @@ func (a *App) Connect(profileID string) error {
 		// Only warn for protocols that might use Xray
 		if profile2.Protocol != config.ProtocolWireGuard &&
 			profile2.Protocol != config.ProtocolWARP &&
+			profile2.Protocol != config.ProtocolAmneziaWG &&
 			profile2.Protocol != config.ProtocolHysteria2 &&
 			profile2.Protocol != config.ProtocolOpenVPN {
 			a.engine.AddLog("warning",

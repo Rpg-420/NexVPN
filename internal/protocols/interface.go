@@ -37,6 +37,8 @@ func NewAdapter(protocol config.Protocol) (ProtocolAdapter, error) {
 		return NewAetherAdapter(), nil
 	case config.ProtocolPsiphon:
 		return NewPsiphonAdapter(), nil
+	case config.ProtocolAmneziaWG:
+		return NewAmneziaWGAdapter(), nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", protocol)
 	}

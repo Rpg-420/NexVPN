@@ -373,9 +373,14 @@ func (a *App) ImportWireGuardProfile(name string, confContent string, group stri
 		}
 	}
 
+	protocol := config.ProtocolWireGuard
+	if parser.HasAmneziaWGParameters(confContent) {
+		protocol = config.ProtocolAmneziaWG
+	}
+
 	profile := config.Profile{
 		Name:          name,
-		Protocol:      config.ProtocolWireGuard,
+		Protocol:      protocol,
 		Category:      config.CategoryWireGuardWarp,
 		ConfigContent: confContent,
 		Server:        server,

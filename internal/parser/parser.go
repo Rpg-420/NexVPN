@@ -2062,6 +2062,24 @@ type AmneziaParams struct {
 	H4   int `json:"h4"`   // transport_header_magic_header
 }
 
+// HasAmneziaWGParameters reports whether a WireGuard .conf carries AmneziaWG
+// obfuscation keys. Such a profile cannot be served by sing-box/xray (they do
+// not implement the obfuscated handshake) and must go to the AmneziaWG adapter.
+func HasAmneziaWGParameters(conf string) bool {
+	for _, line := range strings.Split(conf, "\n") {
+		line = strings.ToLower(strings.TrimSpace(line))
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "[") {
+			continue
+		}
+		key := strings.TrimSpace(strings.SplitN(line, "=", 2)[0])
+		switch key {
+		case "jc", "jmin", "jmax", "s1", "s2", "h1", "h2", "h3", "h4":
+			return true
+		}
+	}
+	return false
+}
+
 // IsZero reports whether every obfuscation parameter is unset.
 func (p AmneziaParams) IsZero() bool {
 	return p.Jc == 0 && p.Jmin == 0 && p.Jmax == 0 && p.S1 == 0 && p.S2 == 0 &&

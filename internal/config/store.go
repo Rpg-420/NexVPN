@@ -39,6 +39,7 @@ const (
 	ProtocolWARP      Protocol = "warp"
 	ProtocolAether    Protocol = "aether"
 	ProtocolPsiphon   Protocol = "psiphon"
+	ProtocolAmneziaWG Protocol = "amneziawg"
 )
 
 type ProfileCategory string
@@ -635,7 +636,7 @@ func (s *Store) rebuildIndexLocked() {
 
 func InferCategory(proto Protocol) ProfileCategory {
 	switch proto {
-	case ProtocolWireGuard, ProtocolWARP:
+	case ProtocolWireGuard, ProtocolWARP, ProtocolAmneziaWG:
 		return CategoryWireGuardWarp
 	case ProtocolOpenVPN:
 		return CategoryOpenVPN

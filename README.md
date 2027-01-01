@@ -120,6 +120,7 @@ graph TD
 | **Hysteria 2** | Sing-box | Custom QUIC / Brutal Congestion | 🟢 **96%** | 🚀 Extreme | Lossy mobile networks & gaming |
 | **TUIC v5** | Sing-box | QUIC / Congestion Control | 🟢 **95%** | 🚀 Extreme | High-speed streaming & downloads |
 | **WARP / WireGuard** | Sing-box / Native | UDP + Clean IP Scanning | 🟡 **88%** | ✅ | General browsing & IP masking |
+| **AmneziaWG** | AmneziaWG (in-process) | UDP, obfuscated handshake | 🟢 **97%** | ✅ | DPI-resistant WireGuard on hostile networks |
 | **Trojan / VMess** | Sing-box / Xray | TLS, WS, gRPC | 🟡 **90%** | ✅ | Standard CDN & reverse proxy |
 | **OpenVPN** | OpenVPN | TCP / UDP Layer-3 TUN | 🟡 **80%** | ⚠️ Standard | Enterprise & legacy infrastructure |
 | **Psiphon SSH** | Psiphon | Obfuscated SSH Handshake | 🟢 **95%** | ⚠️ TCP-only | Emergency backup during total DPI block |
