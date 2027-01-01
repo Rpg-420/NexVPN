@@ -27,6 +27,7 @@ const SettingsPage = lazy(() => import('./pages/Settings'))
 const Logs = lazy(() => import('./pages/Logs'))
 const AetherPage = lazy(() => import('./pages/AetherPage'))
 const PsiphonPage = lazy(() => import('./pages/PsiphonPage'))
+const SlipstreamPage = lazy(() => import('./pages/SlipstreamPage'))
 
 // Memoised page shells.
 //
@@ -48,6 +49,7 @@ const MemoSettingsPage = memo(SettingsPage)
 const MemoLogs = memo(Logs)
 const MemoAetherPage = memo(AetherPage)
 const MemoPsiphonPage = memo(PsiphonPage)
+const MemoSlipstreamPage = memo(SlipstreamPage)
 const MemoDashboard = memo(Dashboard)
 
 import { NetworkDoctorModal } from './components/NetworkDoctorModal'
@@ -100,6 +102,7 @@ type NavTab =
   | 'openvpn'
   | 'aether'
   | 'psiphon'
+  | 'slipstream'
   | 'discovery'
   | 'settings'
   | 'logs'
@@ -353,6 +356,7 @@ export default function App() {
     { id: 'openvpn', icon: Lock, label: t('nav_openvpn') },
     { id: 'aether', icon: Cpu, label: 'Aether' },
     { id: 'psiphon', icon: Flame, label: t('nav_psiphon') },
+    { id: 'slipstream', icon: Globe, label: t('nav_slipstream') },
     { id: 'discovery', icon: Compass, label: t('nav_discovery') },
     { id: 'settings', icon: SettingsIcon, label: t('nav_settings') },
     { id: 'logs', icon: Terminal, label: t('nav_logs') },
@@ -526,6 +530,7 @@ export default function App() {
                 {activeTab === 'openvpn' && <MemoOpenVPNPage status={status} onStatusChange={setStatus} />}
                 {activeTab === 'aether' && <MemoAetherPage status={status} onStatusChange={setStatus} />}
                 {activeTab === 'psiphon' && <MemoPsiphonPage status={status} stats={stats} />}
+                {activeTab === 'slipstream' && <MemoSlipstreamPage status={status} />}
                 {activeTab === 'discovery' && <MemoDiscoveryHub onStatusChange={setStatus} />}
                 {activeTab === 'settings' && (
                   <MemoSettingsPage onSettingsSaved={setSettings} connectionState={status.state} />

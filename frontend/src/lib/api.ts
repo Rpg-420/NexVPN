@@ -347,6 +347,12 @@ export const api = {
   connectPsiphonWithOptions: (region: string, opts: PsiphonOptions) =>
     callGo<void>('ConnectPsiphonWithOptions', region, opts),
 
+  // Slipstream DNS Tunnel
+  generateSlipstreamProfile: (domain: string, resolver: string, congestion: string) =>
+    callGo<Profile>('GenerateSlipstreamProfile', domain, resolver, congestion),
+  connectSlipstream: (domain: string, resolver: string, congestion: string) =>
+    callGo<void>('ConnectSlipstream', domain, resolver, congestion),
+
   // Service Unblock Matrix & AI / Streaming Checker
   checkServiceUnblock: () =>
     callGo<ServiceUnblockResult[]>('CheckServiceUnblock'),

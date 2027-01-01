@@ -62,12 +62,13 @@ func IsProbeable(prof config.Profile) bool {
 // dial says nothing about whether the server is up. WARP/WireGuard endpoints in
 // particular listen only on UDP.
 var udpOnlyProtocols = map[config.Protocol]bool{
-	config.ProtocolWireGuard: true,
-	config.ProtocolWARP:      true,
-	config.ProtocolHysteria2: true,
-	config.ProtocolTUIC:      true,
-	config.ProtocolAether:    true,
-	config.ProtocolPsiphon:   true,
+	config.ProtocolWireGuard:  true,
+	config.ProtocolWARP:       true,
+	config.ProtocolHysteria2:  true,
+	config.ProtocolTUIC:       true,
+	config.ProtocolAether:     true,
+	config.ProtocolPsiphon:    true,
+	config.ProtocolSlipstream: true,
 }
 
 // isLoopbackHost reports whether a profile points back at this machine.

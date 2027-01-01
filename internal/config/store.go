@@ -30,16 +30,17 @@ const sealedPasswordPrefix = "nexvpn-sealed-v1:"
 type Protocol string
 
 const (
-	ProtocolWireGuard Protocol = "wireguard"
-	ProtocolXray      Protocol = "xray"
-	ProtocolSingBox   Protocol = "singbox"
-	ProtocolOpenVPN   Protocol = "openvpn"
-	ProtocolHysteria2 Protocol = "hysteria2"
-	ProtocolTUIC      Protocol = "tuic"
-	ProtocolWARP      Protocol = "warp"
-	ProtocolAether    Protocol = "aether"
-	ProtocolPsiphon   Protocol = "psiphon"
-	ProtocolAmneziaWG Protocol = "amneziawg"
+	ProtocolWireGuard  Protocol = "wireguard"
+	ProtocolXray       Protocol = "xray"
+	ProtocolSingBox    Protocol = "singbox"
+	ProtocolOpenVPN    Protocol = "openvpn"
+	ProtocolHysteria2  Protocol = "hysteria2"
+	ProtocolTUIC       Protocol = "tuic"
+	ProtocolWARP       Protocol = "warp"
+	ProtocolAether     Protocol = "aether"
+	ProtocolPsiphon    Protocol = "psiphon"
+	ProtocolAmneziaWG  Protocol = "amneziawg"
+	ProtocolSlipstream Protocol = "slipstream"
 )
 
 type ProfileCategory string
@@ -50,6 +51,7 @@ const (
 	CategoryOpenVPN       ProfileCategory = "openvpn"
 	CategoryAether        ProfileCategory = "aether"
 	CategoryPsiphon       ProfileCategory = "psiphon"
+	CategorySlipstream    ProfileCategory = "slipstream"
 )
 
 type Profile struct {
@@ -640,6 +642,8 @@ func InferCategory(proto Protocol) ProfileCategory {
 		return CategoryWireGuardWarp
 	case ProtocolOpenVPN:
 		return CategoryOpenVPN
+	case ProtocolSlipstream:
+		return CategorySlipstream
 	default:
 		return CategoryV2Ray
 	}

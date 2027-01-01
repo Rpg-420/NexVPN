@@ -151,6 +151,27 @@ func coreDownloadURL(coreKey, osName, arch string) string {
 		// "C:\Program Files\OpenVPN\bin" instead. Saying so here is better than
 		// pointing at a dead URL.
 		return ""
+	case "slipstream":
+		// Version-pinned: the upstream repository is archived, so "latest"
+		// will never move and the pinned digests below stay valid.
+		latestVer := "v0.1.1"
+		switch {
+		case osName == "windows" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-windows-arm64.zip", latestVer)
+		case osName == "windows":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-windows-x86_64.zip", latestVer)
+		case osName == "linux" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-linux-arm64.tar.gz", latestVer)
+		case osName == "linux":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-linux-x86_64.tar.gz", latestVer)
+		case osName == "darwin" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-macos-arm64.tar.gz", latestVer)
+		case osName == "darwin":
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-macos-x86_64.tar.gz", latestVer)
+		default:
+			primary = fmt.Sprintf("https://github.com/Mygod/slipstream-rust/releases/download/%s/slipstream-windows-x86_64.zip", latestVer)
+		}
+		return githubMirrors(primary)
 	case "wintun":
 		primary = "https://www.wintun.net/builds/wintun-0.14.1.zip"
 		// wintun is small and rarely blocked, but add mirror via ghproxy if available
@@ -185,6 +206,11 @@ func CheckBinaries() map[string]BinaryInfo {
 			Name:        "Psiphon Emergency Shield (psiphon-tunnel-core)",
 			Filename:    exeName("psiphon"),
 			DownloadURL: GetCoreDownloadURL("psiphon"),
+		},
+		"slipstream": {
+			Name:        "Slipstream DNS Tunnel (QUIC-over-DNS)",
+			Filename:    exeName("slipstream-client"),
+			DownloadURL: GetCoreDownloadURL("slipstream"),
 		},
 		"geoip": {
 			Name:        "GeoIP Routing Database (Country IPs)",
@@ -284,6 +310,8 @@ func queryCoreVersion(coreKey, binPath string) string {
 		return "v2.0.40 (Console Core)"
 	case "aether":
 		return "v1.7.0 (MASQUE / Evasion)"
+	case "slipstream":
+		return "v0.1.1 (QUIC-over-DNS)"
 	default:
 		return "Installed"
 	}
@@ -578,6 +606,16 @@ var pinnedCoreHashes = map[string]string{
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-x86_64.tar.gz": "49b0a13a2c26d2fb331a8309d17d354a9a49d6b020fb26450ce93374caa15d6e",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-arm64.tar.gz":  "ca142390a44bb1069210e926e3c9369a7b5a12ce20834c0c9b8a15ada05877af",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-macos-x86_64.tar.gz": "27af650e022539f715fcfc02cfb3bb5b526f07b2411d183b97f4cb3cd4d1e77b",
+
+	// Slipstream v0.1.1 — pinned because the repository is archived and the
+	// release assets also carry .sha256 sidecars, so verification works both
+	// offline (pins) and after the sidecar check (online).
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-windows-x86_64.zip":  "7efc45bafab08aebacba10aa19562793de29dcd67e89f75ce8a3942b8da1e59e",
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-windows-arm64.zip":   "bfb36b6cf7b87601906e0c6e2c26429cbb10a9b0b7b4bf21caa3531a8ad17235",
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-linux-x86_64.tar.gz": "5572d407d685a4a87e4de5a7121566d48ac719068e50ad69705793dc6d9ff682",
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-linux-arm64.tar.gz":  "4220db98c49617c8453514afe6ea7455ccc6f31aad14f206643e9d81cd9b7e31",
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-macos-x86_64.tar.gz": "6e348795a8afbdec141b56c3126cecdedc16c7d88d2894c09d9c2488570276ad",
+	"https://github.com/Mygod/slipstream-rust/releases/download/v0.1.1/slipstream-macos-arm64.tar.gz":  "ca48e23090575d4170dea79a077f2c9680d91de9cf5d57e5a666e5d658c1466d",
 
 	// Wintun 0.14.1 driver archive, version-pinned.
 	"https://www.wintun.net/builds/wintun-0.14.1.zip": "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51",
@@ -917,6 +955,9 @@ func extractZip(data []byte, targetDir, coreKey string) error {
 	if coreKey == "singbox" {
 		targetExe = exeName("sing-box")
 	}
+	if coreKey == "slipstream" {
+		targetExe = exeName("slipstream-client")
+	}
 
 	extracted := 0
 	var extractedBytes int64
@@ -1023,6 +1064,9 @@ func extractTarGz(data []byte, targetDir, coreKey string) error {
 	found := false
 	if coreKey == "singbox" {
 		targetExe = exeName("sing-box")
+	}
+	if coreKey == "slipstream" {
+		targetExe = exeName("slipstream-client")
 	}
 
 	for {

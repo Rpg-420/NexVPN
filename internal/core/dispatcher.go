@@ -148,6 +148,26 @@ func (d *SmartCoreDispatcher) Decide(profile *config.Profile, settings config.Se
 		}, nil
 	}
 
+	// 1a. Slipstream DNS tunnel profile.
+	//
+	// Slipstream carries QUIC inside DNS queries, which is the only channel
+	// left when every TCP/UDP port besides the resolver's port 53 is blocked.
+	// Its client exposes a local SOCKS5 listener, so it plugs into the same
+	// proxy pipeline as the other cores.
+	if profile.Protocol == config.ProtocolSlipstream || profile.Category == config.CategorySlipstream {
+		adapter, err := protocols.NewAdapter(config.ProtocolSlipstream)
+		if err != nil {
+			return nil, fmt.Errorf("slipstream adapter error: %w", err)
+		}
+		return &DispatchDecision{
+			CoreProtocol:  config.ProtocolSlipstream,
+			ConfigContent: profile.ConfigContent,
+			Adapter:       adapter,
+			CoreName:      "Slipstream DNS Tunnel",
+			Description:   "QUIC-over-DNS tunnel for blackout-grade censorship bypass",
+		}, nil
+	}
+
 	// 1b. AmneziaWG .conf Profile.
 	//
 	// sing-box and xray do not implement the AmneziaWG obfuscated handshake

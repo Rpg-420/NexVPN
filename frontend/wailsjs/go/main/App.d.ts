@@ -302,3 +302,7 @@ export function UpdateProfile(arg1:config.Profile):Promise<void>;
 export function UpdateSubscriptionGroup(arg1:string):Promise<number>;
 
 export function ValidateExternalLink(arg1:string):Promise<void>;
+
+export function ConnectSlipstream(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function GenerateSlipstreamProfile(arg1:string,arg2:string,arg3:string):Promise<config.Profile>;

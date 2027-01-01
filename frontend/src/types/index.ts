@@ -1,6 +1,6 @@
-export type ProfileCategory = 'v2ray' | 'wireguard_warp' | 'openvpn' | 'aether' | 'psiphon'
+export type ProfileCategory = 'v2ray' | 'wireguard_warp' | 'openvpn' | 'aether' | 'psiphon' | 'slipstream'
 
-export type Protocol = 'wireguard' | 'amneziawg' | 'xray' | 'singbox' | 'openvpn' | 'hysteria2' | 'tuic' | 'warp' | 'aether' | 'psiphon'
+export type Protocol = 'wireguard' | 'amneziawg' | 'xray' | 'singbox' | 'openvpn' | 'hysteria2' | 'tuic' | 'warp' | 'aether' | 'psiphon' | 'slipstream'
 
 export interface Profile {
   id: string

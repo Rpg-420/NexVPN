@@ -201,6 +201,12 @@ func TestDecideSelectsCoreByProfile(t *testing.T) {
 			want:     config.ProtocolSingBox,
 		},
 		{
+			name:     "slipstream profile uses dns tunnel adapter",
+			profile:  config.Profile{Name: "dns", Protocol: config.ProtocolSlipstream, ConfigContent: `{"domain":"t.example.com","resolver":"1.1.1.1:53"}`},
+			settings: config.Settings{ProxyMode: "system_proxy", RoutingMode: "bypass_iran"},
+			want:     config.ProtocolSlipstream,
+		},
+		{
 			name:     "amneziawg conf uses amneziawg adapter",
 			profile:  config.Profile{Name: "awg", Protocol: config.ProtocolAmneziaWG, ConfigContent: amneziaConf},
 			settings: config.Settings{ProxyMode: "tun", RoutingMode: "bypass_iran"},
@@ -356,5 +362,31 @@ func TestWaitForPortFree(t *testing.T) {
 	_ = ln.Close()
 	if !waitForPortFree(port, 2*time.Second) {
 		t.Fatalf("released port %d must become free", port)
+	}
+}
+
+func TestExtractZipSlipstreamClientNaming(t *testing.T) {
+	target := exeName("slipstream-client")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, name := range []string{target, exeName("slipstream-server")} {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte("binary"))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dest := t.TempDir()
+	if err := extractZip(buf.Bytes(), dest, "slipstream"); err != nil {
+		t.Fatalf("extractZip: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, target)); err != nil {
+		t.Fatalf("expected %s: %v", target, err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, exeName("slipstream-server"))); !os.IsNotExist(err) {
+		t.Fatal("server binary must not be extracted")
 	}
 }

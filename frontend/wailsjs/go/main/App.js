@@ -593,3 +593,11 @@ export function UpdateSubscriptionGroup(arg1) {
 export function ValidateExternalLink(arg1) {
   return window['go']['main']['App']['ValidateExternalLink'](arg1);
 }
+
+export function ConnectSlipstream(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ConnectSlipstream'](arg1, arg2, arg3);
+}
+
+export function GenerateSlipstreamProfile(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GenerateSlipstreamProfile'](arg1, arg2, arg3);
+}

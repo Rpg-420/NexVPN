@@ -39,6 +39,8 @@ func NewAdapter(protocol config.Protocol) (ProtocolAdapter, error) {
 		return NewPsiphonAdapter(), nil
 	case config.ProtocolAmneziaWG:
 		return NewAmneziaWGAdapter(), nil
+	case config.ProtocolSlipstream:
+		return NewSlipstreamAdapter(), nil
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", protocol)
 	}

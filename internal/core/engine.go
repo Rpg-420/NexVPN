@@ -824,7 +824,7 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 		// exits without ever touching the port — so "the port is open" is even less
 		// meaningful for it than for sing-box. Leaving it out of this check is what
 		// let a dead Psiphon session be reported as a successful connection.
-		if targetProtocol == config.ProtocolSingBox || targetProtocol == config.ProtocolXray || targetProtocol == config.ProtocolPsiphon {
+		if targetProtocol == config.ProtocolSingBox || targetProtocol == config.ProtocolXray || targetProtocol == config.ProtocolPsiphon || targetProtocol == config.ProtocolSlipstream {
 			testURL := settings.RealDelayUrl
 			if testURL == "" {
 				testURL = "http://cp.cloudflare.com/generate_204"
@@ -1021,7 +1021,7 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 			}
 		}
 
-		if mode == "tun" && targetProtocol != config.ProtocolAmneziaWG {
+		if mode == "tun" && targetProtocol != config.ProtocolAmneziaWG && targetProtocol != config.ProtocolSlipstream {
 			func() {
 				time.Sleep(1 * time.Second)
 				optimalMTU := settings.CustomMTU

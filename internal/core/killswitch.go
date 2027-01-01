@@ -126,6 +126,7 @@ func (k *KillSwitchManager) Enable(serverIP string) error {
 			"aether.exe",
 			"psiphon.exe",
 			"psiphon-tunnel-core.exe",
+			"slipstream-client.exe",
 		} {
 			binPath := filepath.Join(binDir, binName)
 			if _, err := os.Stat(binPath); err == nil {
