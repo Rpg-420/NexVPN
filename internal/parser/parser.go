@@ -3112,18 +3112,12 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 			hostHeader = host
 		}
 
-		vnext := []map[string]interface{}{
-			{
-				"address": host,
-				"port":    port,
-				"users": []map[string]interface{}{
-					{
-						"id":         uuid,
-						"encryption": "none",
-						"flow":       flow,
-					},
-				},
-			},
+		vlessSettings := map[string]interface{}{
+			"address":    host,
+			"port":       port,
+			"id":         uuid,
+			"encryption": "none",
+			"flow":       flow,
 		}
 
 		streamSettings := map[string]interface{}{
@@ -3196,9 +3190,7 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 		outbound := map[string]interface{}{
 			"tag":      "proxy",
 			"protocol": "vless",
-			"settings": map[string]interface{}{
-				"vnext": vnext,
-			},
+			"settings": vlessSettings,
 			"streamSettings": streamSettings,
 		}
 		return outbound, host, nil
@@ -3249,18 +3241,12 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 			aid, _ = strconv.Atoi(v)
 		}
 
-		vnext := []map[string]interface{}{
-			{
-				"address": data.Add,
-				"port":    port,
-				"users": []map[string]interface{}{
-					{
-						"id":       data.ID,
-						"alterId":  aid,
-						"security": security,
-					},
-				},
-			},
+		vmessSettings := map[string]interface{}{
+			"address":  data.Add,
+			"port":     port,
+			"id":       data.ID,
+			"alterId":  aid,
+			"security": security,
 		}
 
 		netType := data.Net
@@ -3320,9 +3306,7 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 		outbound := map[string]interface{}{
 			"tag":      "proxy",
 			"protocol": "vmess",
-			"settings": map[string]interface{}{
-				"vnext": vnext,
-			},
+			"settings": vmessSettings,
 			"streamSettings": streamSettings,
 		}
 		return outbound, data.Add, nil
