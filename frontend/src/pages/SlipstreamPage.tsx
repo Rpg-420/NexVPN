@@ -25,12 +25,16 @@ interface SlipstreamPageProps {
   status: ConnectionStatus
 }
 
-const STORAGE_KEY = 'nexvpn_slipstream_form'
+type DnsEngine = 'slipstream' | 'masterdns'
+
+const STORAGE_KEY = 'nexvpn_dns_tunnel_form'
 
 interface SavedForm {
+  engine: DnsEngine
   domain: string
   resolver: string
   congestion: string
+  method: number
 }
 
 function readSavedForm(): SavedForm {
@@ -39,41 +43,64 @@ function readSavedForm(): SavedForm {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SavedForm>
       return {
+        engine: parsed.engine === 'masterdns' ? 'masterdns' : 'slipstream',
         domain: parsed.domain || '',
-        resolver: parsed.resolver || '1.1.1.1:53',
+        resolver: parsed.resolver || '1.1.1.1:53, 8.8.8.8:53',
         congestion: parsed.congestion === 'bbr' ? 'bbr' : 'dcubic',
+        method: typeof parsed.method === 'number' && parsed.method >= 0 && parsed.method <= 5 ? parsed.method : 1,
       }
     }
   } catch {
     // Ignore corrupt storage; fall through to defaults.
   }
-  return { domain: '', resolver: '1.1.1.1:53', congestion: 'dcubic' }
+  return { engine: 'slipstream', domain: '', resolver: '1.1.1.1:53, 8.8.8.8:53', congestion: 'dcubic', method: 1 }
 }
+
+const MASTERDNS_METHODS: Array<{ value: number; key: string }> = [
+  { value: 0, key: 'masterdns_enc_none' },
+  { value: 1, key: 'masterdns_enc_xor' },
+  { value: 2, key: 'masterdns_enc_chacha20' },
+  { value: 3, key: 'masterdns_enc_aes128' },
+  { value: 4, key: 'masterdns_enc_aes192' },
+  { value: 5, key: 'masterdns_enc_aes256' },
+]
 
 export default function SlipstreamPage({ status }: SlipstreamPageProps) {
   const initial = readSavedForm()
+  const [engine, setEngine] = useState<DnsEngine>(initial.engine)
   const [domain, setDomain] = useState(initial.domain)
   const [resolver, setResolver] = useState(initial.resolver)
   const [congestion, setCongestion] = useState(initial.congestion)
+  const [method, setMethod] = useState(initial.method)
+  const [encryptionKey, setEncryptionKey] = useState('')
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [isConnecting, setIsConnecting] = useState(false)
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
   const [updatingCore, setUpdatingCore] = useState(false)
-  const {
-    downloadProgress,
-    setDownloadProgress,
-    coreInstalled,
-    checkCoreStatus,
-  } = useCoreDownload('slipstream', 'slipstream')
 
-  const isActive = status.state === 'connected' && status.protocol === 'slipstream'
+  const slip = useCoreDownload('slipstream', 'slipstream')
+  const mdns = useCoreDownload('masterdns', 'masterdns')
+  const isSlip = engine === 'slipstream'
+  const coreInstalled = isSlip ? slip.coreInstalled : mdns.coreInstalled
+  const downloadProgress = isSlip ? slip.downloadProgress : mdns.downloadProgress
+  const setDownloadProgress = isSlip ? slip.setDownloadProgress : mdns.setDownloadProgress
+
+  const isActive =
+    status.state === 'connected' &&
+    (status.protocol === 'slipstream' || status.protocol === 'masterdns')
 
   const loadProfiles = useCallback(async () => {
     try {
-      const list = await api.getFullProfilesByCategory('slipstream')
-      if (Array.isArray(list)) setProfiles(list)
+      const [slipProfiles, mdnsProfiles] = await Promise.all([
+        api.getFullProfilesByCategory('slipstream'),
+        api.getFullProfilesByCategory('masterdns'),
+      ])
+      setProfiles([
+        ...(Array.isArray(slipProfiles) ? slipProfiles : []),
+        ...(Array.isArray(mdnsProfiles) ? mdnsProfiles : []),
+      ])
     } catch (err) {
-      console.error('Failed to load Slipstream profiles:', err)
+      console.error('Failed to load DNS tunnel profiles:', err)
     }
   }, [])
 
@@ -83,20 +110,21 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ domain, resolver, congestion }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ engine, domain, resolver, congestion, method }))
     } catch {
       // Storage may be unavailable in private mode; the form still works.
     }
-  }, [domain, resolver, congestion])
+  }, [engine, domain, resolver, congestion, method])
 
   const handleInstallCore = async () => {
     setUpdatingCore(true)
     setDownloadProgress({ percent: 1, speed: 0, status: 'Connecting...' })
     try {
-      await api.updateCoreEngine('slipstream')
-      await checkCoreStatus()
+      await api.updateCoreEngine(engine)
+      if (isSlip) await slip.checkCoreStatus()
+      else await mdns.checkCoreStatus()
     } catch (err) {
-      console.error('Failed to download Slipstream core:', err)
+      console.error('Failed to download DNS tunnel core:', err)
     } finally {
       setUpdatingCore(false)
       setDownloadProgress(null)
@@ -108,13 +136,21 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
       setNoticeMessage(t('slipstream_domain_required'))
       return
     }
+    if (!isSlip && method !== 0 && !encryptionKey.trim()) {
+      setNoticeMessage(t('masterdns_key_required'))
+      return
+    }
     setIsConnecting(true)
     setNoticeMessage(null)
     try {
       if (status.state === 'connected') {
         await api.disconnect()
       }
-      await api.connectSlipstream(domain.trim(), resolver.trim(), congestion)
+      if (isSlip) {
+        await api.connectSlipstream(domain.trim(), resolver.trim(), congestion)
+      } else {
+        await api.connectMasterDNS(domain.trim(), method, encryptionKey.trim(), resolver.trim())
+      }
       await loadProfiles()
       setNoticeMessage(t('slipstream_connecting_notice'))
     } catch (err: unknown) {
@@ -145,7 +181,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
       await api.deleteProfile(profile.id)
       await loadProfiles()
     } catch (err) {
-      console.error('Failed to delete Slipstream profile:', err)
+      console.error('Failed to delete DNS tunnel profile:', err)
     }
   }
 
@@ -157,6 +193,9 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
     }
   }
 
+  const savedCoreInstalled = (profile: Profile) =>
+    profile.protocol === 'masterdns' ? mdns.coreInstalled : slip.coreInstalled
+
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
       <div className="page-header flex items-center justify-between flex-wrap gap-3">
@@ -165,7 +204,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
             <Globe size={22} className="text-primary" />
             {t('slipstream_title')}
             <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
-              QUIC-over-DNS
+              {isSlip ? 'QUIC-over-DNS' : 'ARQ-over-DNS'}
             </span>
           </h1>
           <p className="page-subtitle">{t('slipstream_subtitle')}</p>
@@ -209,8 +248,8 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
         <Alert variant="warning" className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <AlertTriangle className="text-warning" />
           <div className="w-full">
-            <AlertTitle>{t('slipstream_core_missing_title')}</AlertTitle>
-            <AlertDescription>{t('slipstream_core_missing_desc')}</AlertDescription>
+            <AlertTitle>{t('dns_core_missing_title')}</AlertTitle>
+            <AlertDescription>{t('dns_core_missing_desc')}</AlertDescription>
           </div>
           <Button
             size="sm"
@@ -219,7 +258,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
             className="shrink-0"
           >
             <RefreshCw className={cn('h-3.5 w-3.5', updatingCore && 'animate-spin')} />
-            {updatingCore ? (downloadProgress?.status || t('slipstream_downloading')) : t('slipstream_download_btn')}
+            {updatingCore ? (downloadProgress?.status || t('dns_core_downloading')) : t('dns_core_download_btn')}
           </Button>
         </Alert>
       )}
@@ -275,8 +314,8 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
               <Radio className="h-5 w-5 text-muted-foreground" />
             </div>
             <div>
-              <div className="text-xs text-muted-foreground">{t('slipstream_resolver_label')}</div>
-              <div className="text-sm font-semibold font-mono">{resolver || '—'}</div>
+              <div className="text-xs text-muted-foreground">{t('dns_tunnel_engine_label')}</div>
+              <div className="text-sm font-semibold">{isSlip ? 'Slipstream' : 'MasterDnsVPN'}</div>
             </div>
           </div>
         </div>
@@ -284,12 +323,25 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
 
       <Card className="p-5 space-y-4">
         <div className="space-y-1.5">
+          <Label htmlFor="dns-engine">{t('dns_tunnel_engine_label')}</Label>
+          <select
+            id="dns-engine"
+            className="form-control"
+            style={{ width: '260px', fontSize: '13px' }}
+            value={engine}
+            onChange={(e) => setEngine(e.target.value as DnsEngine)}
+          >
+            <option value="slipstream">Slipstream (QUIC-over-DNS)</option>
+            <option value="masterdns">MasterDnsVPN (ARQ-over-DNS)</option>
+          </select>
+        </div>
+        <div className="space-y-1.5">
           <Label htmlFor="slipstream-domain">{t('slipstream_domain_label')}</Label>
           <Input
             id="slipstream-domain"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            placeholder="t.example.com"
+            placeholder={isSlip ? 't.example.com' : 'v.example.com'}
             className="font-mono"
           />
           <p className="text-xs text-muted-foreground">{t('slipstream_domain_hint')}</p>
@@ -305,19 +357,53 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
           />
           <p className="text-xs text-muted-foreground">{t('slipstream_resolver_hint')}</p>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="slipstream-congestion">{t('slipstream_congestion_label')}</Label>
-          <select
-            id="slipstream-congestion"
-            className="form-control"
-            style={{ width: '220px', fontSize: '13px' }}
-            value={congestion}
-            onChange={(e) => setCongestion(e.target.value)}
-          >
-            <option value="dcubic">dcubic (recursive resolvers)</option>
-            <option value="bbr">bbr (authoritative / owned resolver)</option>
-          </select>
-        </div>
+        {isSlip ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="slipstream-congestion">{t('slipstream_congestion_label')}</Label>
+            <select
+              id="slipstream-congestion"
+              className="form-control"
+              style={{ width: '220px', fontSize: '13px' }}
+              value={congestion}
+              onChange={(e) => setCongestion(e.target.value)}
+            >
+              <option value="dcubic">dcubic (recursive resolvers)</option>
+              <option value="bbr">bbr (authoritative / owned resolver)</option>
+            </select>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="masterdns-method">{t('masterdns_encryption_label')}</Label>
+              <select
+                id="masterdns-method"
+                className="form-control"
+                style={{ width: '260px', fontSize: '13px' }}
+                value={method}
+                onChange={(e) => setMethod(Number(e.target.value))}
+              >
+                {MASTERDNS_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {t(m.key)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {method !== 0 && (
+              <div className="space-y-1.5">
+                <Label htmlFor="masterdns-key">{t('masterdns_key_label')}</Label>
+                <Input
+                  id="masterdns-key"
+                  type="password"
+                  value={encryptionKey}
+                  onChange={(e) => setEncryptionKey(e.target.value)}
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">{t('masterdns_key_hint')}</p>
+              </div>
+            )}
+          </>
+        )}
       </Card>
 
       {profiles.length > 0 && (
@@ -329,7 +415,12 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
               return (
                 <Card key={profile.id} className="flex items-center justify-between gap-3 p-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{profile.name}</div>
+                    <div className="text-sm font-medium truncate flex items-center gap-2">
+                      {profile.name}
+                      <span className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px] font-normal text-muted-foreground">
+                        {profile.protocol === 'masterdns' ? 'MasterDnsVPN' : 'Slipstream'}
+                      </span>
+                    </div>
                     <div className="text-xs text-muted-foreground font-mono truncate">
                       {profile.server}
                     </div>
@@ -340,7 +431,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
                       size="sm"
                       variant={activeThis ? 'outline' : 'default'}
                       onClick={() => (activeThis ? handleDisconnect() : handleConnectSaved(profile))}
-                      disabled={isConnecting || !coreInstalled}
+                      disabled={isConnecting || !savedCoreInstalled(profile)}
                     >
                       {activeThis ? t('disconnect') : t('connect')}
                     </Button>

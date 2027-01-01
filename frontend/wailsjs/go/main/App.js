@@ -601,3 +601,11 @@ export function ConnectSlipstream(arg1, arg2, arg3) {
 export function GenerateSlipstreamProfile(arg1, arg2, arg3) {
   return window['go']['main']['App']['GenerateSlipstreamProfile'](arg1, arg2, arg3);
 }
+
+export function ConnectMasterDNS(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ConnectMasterDNS'](arg1, arg2, arg3, arg4);
+}
+
+export function GenerateMasterDNSProfile(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GenerateMasterDNSProfile'](arg1, arg2, arg3, arg4);
+}

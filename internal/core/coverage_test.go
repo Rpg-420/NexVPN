@@ -390,3 +390,23 @@ func TestExtractZipSlipstreamClientNaming(t *testing.T) {
 		t.Fatal("server binary must not be extracted")
 	}
 }
+
+func TestExtractZipMasterDnsVersionedClient(t *testing.T) {
+	versioned := "MasterDnsVPN_Client_Windows_AMD64_v2026.11.18.210322-7198b45" + strings.TrimPrefix(exeName("masterdnsvpn-client"), "masterdnsvpn-client")
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create(versioned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write([]byte("binary"))
+	_ = zw.Close()
+
+	dest := t.TempDir()
+	if err := extractZip(buf.Bytes(), dest, "masterdns"); err != nil {
+		t.Fatalf("extractZip: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dest, exeName("masterdnsvpn-client"))); err != nil {
+		t.Fatalf("versioned client must be installed under the fixed adapter name: %v", err)
+	}
+}

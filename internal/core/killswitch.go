@@ -127,6 +127,7 @@ func (k *KillSwitchManager) Enable(serverIP string) error {
 			"psiphon.exe",
 			"psiphon-tunnel-core.exe",
 			"slipstream-client.exe",
+			"masterdnsvpn-client.exe",
 		} {
 			binPath := filepath.Join(binDir, binName)
 			if _, err := os.Stat(binPath); err == nil {

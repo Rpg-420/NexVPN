@@ -306,3 +306,7 @@ export function ValidateExternalLink(arg1:string):Promise<void>;
 export function ConnectSlipstream(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function GenerateSlipstreamProfile(arg1:string,arg2:string,arg3:string):Promise<config.Profile>;
+
+export function ConnectMasterDNS(arg1:string,arg2:number,arg3:string,arg4:string):Promise<void>;
+
+export function GenerateMasterDNSProfile(arg1:string,arg2:number,arg3:string,arg4:string):Promise<config.Profile>;

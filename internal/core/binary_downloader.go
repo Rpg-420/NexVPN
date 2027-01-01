@@ -148,6 +148,29 @@ func coreDownloadURL(coreKey, osName, arch string) string {
 		// "C:\Program Files\OpenVPN\bin" instead. Saying so here is better than
 		// pointing at a dead URL.
 		return ""
+	case "masterdns":
+		// Version-pinned release: the asset names carry the version tag and
+		// ship no checksum sidecar, so pinnedCoreHashes is the only anchor.
+		latestVer := "v2026.11.18.210322-7198b45"
+		switch {
+		case osName == "windows" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Windows_ARM64.zip", latestVer)
+		case osName == "windows" && arch == "386":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Windows_X86.zip", latestVer)
+		case osName == "windows":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Windows_AMD64.zip", latestVer)
+		case osName == "linux" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Linux_ARM64.zip", latestVer)
+		case osName == "linux":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Linux_AMD64.zip", latestVer)
+		case osName == "darwin" && arch == "arm64":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_MacOS_ARM64.zip", latestVer)
+		case osName == "darwin":
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_MacOS_AMD64.zip", latestVer)
+		default:
+			primary = fmt.Sprintf("https://github.com/masterking32/MasterDnsVPN/releases/download/%s/MasterDnsVPN_Client_Windows_AMD64.zip", latestVer)
+		}
+		return githubMirrors(primary)
 	case "slipstream":
 		// Version-pinned: the upstream repository is archived, so "latest"
 		// will never move and the pinned digests below stay valid.
@@ -208,6 +231,11 @@ func CheckBinaries() map[string]BinaryInfo {
 			Name:        "Slipstream DNS Tunnel (QUIC-over-DNS)",
 			Filename:    exeName("slipstream-client"),
 			DownloadURL: GetCoreDownloadURL("slipstream"),
+		},
+		"masterdns": {
+			Name:        "MasterDnsVPN Tunnel (ARQ over DNS)",
+			Filename:    exeName("masterdnsvpn-client"),
+			DownloadURL: GetCoreDownloadURL("masterdns"),
 		},
 		"geoip": {
 			Name:        "GeoIP Routing Database (Country IPs)",
@@ -309,6 +337,8 @@ func queryCoreVersion(coreKey, binPath string) string {
 		return "v1.7.0 (MASQUE / Evasion)"
 	case "slipstream":
 		return "v0.1.1 (QUIC-over-DNS)"
+	case "masterdns":
+		return "v2026.11.18 (DNS ARQ)"
 	default:
 		return "Installed"
 	}
@@ -603,6 +633,16 @@ var pinnedCoreHashes = map[string]string{
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-x86_64.tar.gz": "49b0a13a2c26d2fb331a8309d17d354a9a49d6b020fb26450ce93374caa15d6e",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-arm64.tar.gz":  "ca142390a44bb1069210e926e3c9369a7b5a12ce20834c0c9b8a15ada05877af",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-macos-x86_64.tar.gz": "27af650e022539f715fcfc02cfb3bb5b526f07b2411d183b97f4cb3cd4d1e77b",
+
+	// MasterDnsVPN v2026.11.18 — archive names carry the release tag and the
+	// project publishes no sidecar, so these pins are the integrity anchor.
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_Windows_AMD64.zip": "168b6a3f88d49b7bb4856069c95cf2c487637e4123526a616f28e7958ea315ad",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_Windows_ARM64.zip": "e4e5e18b3b0d85eaeb11d06789d500d2bc015bf0481658445de0e06df5d05ffa",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_Windows_X86.zip":   "5dd5aaf92b19dda3a0538c3aec5a8f316f036143cf81411d3c7a9bb82ec4f4a9",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_Linux_AMD64.zip":   "af45909481dad215eb670e2d3119599c39908b38555004b5f9ef47a2acce64d3",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_Linux_ARM64.zip":   "60a6a93249c6bef916d498238ecb73f202a614df4b7256401187e7401e01e09c",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_MacOS_AMD64.zip":   "47fb8eedb98f3c1caa4f427571243a42062b42ae690ea67c4a7104a69d19cfd7",
+	"https://github.com/masterking32/MasterDnsVPN/releases/download/v2026.11.18.210322-7198b45/MasterDnsVPN_Client_MacOS_ARM64.zip":   "1ac9c2ab9897c06beb4e13991c9318135b8cdafefe49e876bd6a48722a1cce88",
 
 	// Psiphon console client, linux-x86_64 — pinned to the exact commit in the
 	// Psiphon-Labs binary repository (no release asset or sidecar exists).
@@ -986,6 +1026,14 @@ func extractZip(data []byte, targetDir, coreKey string) error {
 		if coreKey == "wintun" && strings.EqualFold(baseName, "wintun.dll") {
 			shouldExtract = true
 		}
+		// MasterDnsVPN ships its client with the release version baked into
+		// the file name, so match by prefix and install under the fixed name
+		// the adapter looks for.
+		destName := baseName
+		if coreKey == "masterdns" && isMasterDNSClientArchiveName(baseName) {
+			shouldExtract = true
+			destName = exeName("masterdnsvpn-client")
+		}
 		if !shouldExtract {
 			continue
 		}
@@ -993,7 +1041,7 @@ func extractZip(data []byte, targetDir, coreKey string) error {
 		if err != nil {
 			continue
 		}
-		destPath := filepath.Join(targetDir, baseName)
+		destPath := filepath.Join(targetDir, destName)
 		tmpPath := destPath + ".download"
 		out, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0755)
 		if err != nil {
@@ -1118,6 +1166,13 @@ func extractTarGz(data []byte, targetDir, coreKey string) error {
 		return fmt.Errorf("file %s not found in archive", targetExe)
 	}
 	return nil
+}
+
+// isMasterDNSClientArchiveName matches the versioned client binary inside the
+// MasterDnsVPN release archive (e.g. MasterDnsVPN_Client_Windows_AMD64_v...exe).
+func isMasterDNSClientArchiveName(baseName string) bool {
+	lower := strings.ToLower(baseName)
+	return strings.HasPrefix(lower, "masterdnsvpn_client_") || strings.HasPrefix(lower, "masterdnsvpn-client")
 }
 
 func exeName(name string) string {
