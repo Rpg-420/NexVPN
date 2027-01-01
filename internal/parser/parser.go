@@ -3188,9 +3188,9 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 		}
 
 		outbound := map[string]interface{}{
-			"tag":      "proxy",
-			"protocol": "vless",
-			"settings": vlessSettings,
+			"tag":            "proxy",
+			"protocol":       "vless",
+			"settings":       vlessSettings,
 			"streamSettings": streamSettings,
 		}
 		return outbound, host, nil
@@ -3304,9 +3304,9 @@ func ParseXrayOutboundFromURI(rawURI string) (map[string]interface{}, string, er
 		}
 
 		outbound := map[string]interface{}{
-			"tag":      "proxy",
-			"protocol": "vmess",
-			"settings": vmessSettings,
+			"tag":            "proxy",
+			"protocol":       "vmess",
+			"settings":       vmessSettings,
 			"streamSettings": streamSettings,
 		}
 		return outbound, data.Add, nil
