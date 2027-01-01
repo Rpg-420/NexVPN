@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   Power,
   Radio,
   RefreshCw,
+  Trash2,
   Zap,
 } from 'lucide-react'
 import { api } from '../lib/api'
@@ -18,16 +19,43 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
-import type { ConnectionStatus } from '../types'
+import type { ConnectionStatus, Profile } from '../types'
 
 interface SlipstreamPageProps {
   status: ConnectionStatus
 }
 
+const STORAGE_KEY = 'nexvpn_slipstream_form'
+
+interface SavedForm {
+  domain: string
+  resolver: string
+  congestion: string
+}
+
+function readSavedForm(): SavedForm {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SavedForm>
+      return {
+        domain: parsed.domain || '',
+        resolver: parsed.resolver || '1.1.1.1:53',
+        congestion: parsed.congestion === 'bbr' ? 'bbr' : 'dcubic',
+      }
+    }
+  } catch {
+    // Ignore corrupt storage; fall through to defaults.
+  }
+  return { domain: '', resolver: '1.1.1.1:53', congestion: 'dcubic' }
+}
+
 export default function SlipstreamPage({ status }: SlipstreamPageProps) {
-  const [domain, setDomain] = useState('')
-  const [resolver, setResolver] = useState('1.1.1.1:53')
-  const [congestion, setCongestion] = useState('dcubic')
+  const initial = readSavedForm()
+  const [domain, setDomain] = useState(initial.domain)
+  const [resolver, setResolver] = useState(initial.resolver)
+  const [congestion, setCongestion] = useState(initial.congestion)
+  const [profiles, setProfiles] = useState<Profile[]>([])
   const [isConnecting, setIsConnecting] = useState(false)
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
   const [updatingCore, setUpdatingCore] = useState(false)
@@ -39,6 +67,27 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
   } = useCoreDownload('slipstream', 'slipstream')
 
   const isActive = status.state === 'connected' && status.protocol === 'slipstream'
+
+  const loadProfiles = useCallback(async () => {
+    try {
+      const list = await api.getFullProfilesByCategory('slipstream')
+      if (Array.isArray(list)) setProfiles(list)
+    } catch (err) {
+      console.error('Failed to load Slipstream profiles:', err)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadProfiles()
+  }, [loadProfiles])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ domain, resolver, congestion }))
+    } catch {
+      // Storage may be unavailable in private mode; the form still works.
+    }
+  }, [domain, resolver, congestion])
 
   const handleInstallCore = async () => {
     setUpdatingCore(true)
@@ -66,11 +115,37 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
         await api.disconnect()
       }
       await api.connectSlipstream(domain.trim(), resolver.trim(), congestion)
+      await loadProfiles()
       setNoticeMessage(t('slipstream_connecting_notice'))
     } catch (err: unknown) {
       setNoticeMessage(err instanceof Error ? err.message : t('slipstream_connect_error'))
     } finally {
       setIsConnecting(false)
+    }
+  }
+
+  const handleConnectSaved = async (profile: Profile) => {
+    setIsConnecting(true)
+    setNoticeMessage(null)
+    try {
+      if (status.state === 'connected') {
+        await api.disconnect()
+      }
+      await api.connect(profile.id)
+      setNoticeMessage(t('slipstream_connecting_notice'))
+    } catch (err: unknown) {
+      setNoticeMessage(err instanceof Error ? err.message : t('slipstream_connect_error'))
+    } finally {
+      setIsConnecting(false)
+    }
+  }
+
+  const handleDeleteSaved = async (profile: Profile) => {
+    try {
+      await api.deleteProfile(profile.id)
+      await loadProfiles()
+    } catch (err) {
+      console.error('Failed to delete Slipstream profile:', err)
     }
   }
 
@@ -192,7 +267,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
             </div>
             <div>
               <div className="text-xs text-muted-foreground">{t('slipstream_domain_label')}</div>
-              <div className="text-sm font-semibold font-mono">{domain || '—'}</div>
+              <div className="text-sm font-semibold font-mono">{status.server || domain || '—'}</div>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -225,7 +300,7 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
             id="slipstream-resolver"
             value={resolver}
             onChange={(e) => setResolver(e.target.value)}
-            placeholder="1.1.1.1:53"
+            placeholder="1.1.1.1:53, 8.8.8.8:53"
             className="font-mono"
           />
           <p className="text-xs text-muted-foreground">{t('slipstream_resolver_hint')}</p>
@@ -244,6 +319,47 @@ export default function SlipstreamPage({ status }: SlipstreamPageProps) {
           </select>
         </div>
       </Card>
+
+      {profiles.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-sm font-semibold">{t('slipstream_saved_profiles')}</div>
+          <div className="space-y-2">
+            {profiles.map((profile) => {
+              const activeThis = isActive && status.profile_id === profile.id
+              return (
+                <Card key={profile.id} className="flex items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium truncate">{profile.name}</div>
+                    <div className="text-xs text-muted-foreground font-mono truncate">
+                      {profile.server}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={activeThis ? 'outline' : 'default'}
+                      onClick={() => (activeThis ? handleDisconnect() : handleConnectSaved(profile))}
+                      disabled={isConnecting || !coreInstalled}
+                    >
+                      {activeThis ? t('disconnect') : t('connect')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDeleteSaved(profile)}
+                      aria-label={t('delete')}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="p-4">

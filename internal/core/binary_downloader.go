@@ -131,18 +131,15 @@ func coreDownloadURL(coreKey, osName, arch string) string {
 		case osName == "windows":
 			return "" // Bundled with installer - no separate download on Windows (psiphon.exe is included in bin/)
 		case osName == "linux" && arch == "amd64":
-			primary = "https://github.com/Psiphon-Labs/psiphon-tunnel-core/releases/download/v20230327/psiphon-tunnel-core-linux-amd64"
-		case osName == "linux" && arch == "arm64":
-			primary = "https://github.com/Psiphon-Labs/psiphon-tunnel-core/releases/download/v20230327/psiphon-tunnel-core-linux-arm64"
-		case osName == "darwin":
-			primary = "https://github.com/Psiphon-Labs/psiphon-tunnel-core/releases/download/v20230327/psiphon-tunnel-core-darwin-amd64"
+			// Upstream's old v20230327 Linux release is gone (404). The
+			// Psiphon-Labs binary repository still publishes a static console
+			// client for linux-x86_64; pin the raw file to a specific commit so
+			// it can never change under us, and pin its SHA-256 below.
+			return "https://raw.githubusercontent.com/Psiphon-Labs/psiphon-tunnel-core-binaries/5ef8dc79dc7cb19b0db998bbe6c595e856f49439/linux/psiphon-tunnel-core-x86_64"
 		default:
+			// No official console binaries exist for macOS or Linux ARM.
 			return ""
 		}
-		if primary != "" {
-			return githubMirrors(primary)
-		}
-		return ""
 	case "openvpn":
 		// OpenVPN is Windows-only in this app (uses the wintun driver), and the
 		// upstream portapps release no longer publishes a zip archive (the old
@@ -606,6 +603,10 @@ var pinnedCoreHashes = map[string]string{
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-x86_64.tar.gz": "49b0a13a2c26d2fb331a8309d17d354a9a49d6b020fb26450ce93374caa15d6e",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-linux-arm64.tar.gz":  "ca142390a44bb1069210e926e3c9369a7b5a12ce20834c0c9b8a15ada05877af",
 	"https://github.com/CluvexStudio/Aether/releases/download/v1.7.0/aether-macos-x86_64.tar.gz": "27af650e022539f715fcfc02cfb3bb5b526f07b2411d183b97f4cb3cd4d1e77b",
+
+	// Psiphon console client, linux-x86_64 — pinned to the exact commit in the
+	// Psiphon-Labs binary repository (no release asset or sidecar exists).
+	"https://raw.githubusercontent.com/Psiphon-Labs/psiphon-tunnel-core-binaries/5ef8dc79dc7cb19b0db998bbe6c595e856f49439/linux/psiphon-tunnel-core-x86_64": "1bc1bffba94284562e3387e45be184ccfc9edbd753da6f9d058d4c9c167e3cfb",
 
 	// Slipstream v0.1.1 — pinned because the repository is archived and the
 	// release assets also carry .sha256 sidecars, so verification works both

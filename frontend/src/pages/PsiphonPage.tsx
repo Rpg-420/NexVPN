@@ -203,7 +203,7 @@ export default function PsiphonPage({ status, stats }: PsiphonPageProps) {
               type="button"
               size="sm"
               onClick={() => handleConnect(selectedRegion)}
-              disabled={isConnecting}
+              disabled={isConnecting || !coreInstalled}
             >
               {isConnecting ? (
                 <>

@@ -334,7 +334,7 @@ export default function AetherPage({ status, onStatusChange }: Props) {
                     ) : (
                       <button
                         onClick={() => handleConnect(p.id)}
-                        disabled={status.state === 'connecting'}
+                        disabled={status.state === 'connecting' || !coreInstalled}
                         className="p-2 bg-primary/10 hover:bg-primary/20 disabled:opacity-40 text-primary rounded-xl transition-all shadow-sm active:scale-95"
                         title={t('connect')}
                       >

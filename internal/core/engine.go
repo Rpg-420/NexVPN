@@ -549,6 +549,9 @@ func (e *Engine) Connect(profile config.Profile, settings config.Settings) error
 	targetProtocol := decision.CoreProtocol
 
 	e.AddLog("info", fmt.Sprintf("Smart Core: Selected %s (%s)", decision.CoreName, decision.Description), "engine")
+	if decision.FallbackNote != "" {
+		e.AddLog("warning", decision.FallbackNote, "engine")
+	}
 
 	baseCtx := e.ctx
 	if baseCtx == nil {

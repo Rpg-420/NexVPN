@@ -31,6 +31,11 @@ type DispatchDecision struct {
 	Adapter       protocols.ProtocolAdapter
 	CoreName      string
 	Description   string
+	// FallbackNote is set when the requested core was unavailable and the
+	// dispatcher silently substituted another engine. The engine surfaces it
+	// as a warning so the user is never told they got Aether/Psiphon when the
+	// sing-box emergency tunnel is what actually connected.
+	FallbackNote string
 }
 
 // SmartCoreDispatcher analyzes profile and environment to select the optimal core and network routing
@@ -84,7 +89,11 @@ func (d *SmartCoreDispatcher) Decide(profile *config.Profile, settings config.Se
 		// The Aether core binary is missing. Fall back cleanly to the
 		// in-engine Sing-box emergency tunnel (which carries MASQUE/WireGuard natively).
 		diary.Log("connect", "aether-core-missing", "fallback", "emergency-shield")
-		return DispatchEmergencyShield(settings, proxyMode, routingMode)
+		decision, err := DispatchEmergencyShield(settings, proxyMode, routingMode)
+		if decision != nil {
+			decision.FallbackNote = "Aether core is not installed — falling back to the Sing-box Emergency Shield tunnel"
+		}
+		return decision, err
 	}
 
 	// Psiphon / Emergency Shield Profile
@@ -127,7 +136,11 @@ func (d *SmartCoreDispatcher) Decide(profile *config.Profile, settings config.Se
 		// the in-engine Sing-box emergency tunnel, and say so plainly instead of
 		// presenting it as Psiphon.
 		diary.Log("connect", "psiphon-core-missing", "fallback", "emergency-shield")
-		return DispatchEmergencyShield(settings, proxyMode, routingMode)
+		decision, err := DispatchEmergencyShield(settings, proxyMode, routingMode)
+		if decision != nil {
+			decision.FallbackNote = "Psiphon core is not installed — falling back to the Sing-box Emergency Shield tunnel"
+		}
+		return decision, err
 	}
 
 	// 1. OpenVPN Profile

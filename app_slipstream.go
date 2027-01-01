@@ -8,6 +8,34 @@ import (
 	"nexvpn/internal/config"
 )
 
+// parseSlipstreamResolvers splits a comma/newline/semicolon separated resolver
+// list and normalises each entry to host:port (defaulting the DNS port to 53).
+func parseSlipstreamResolvers(resolver string) []string {
+	parts := strings.FieldsFunc(strings.TrimSpace(resolver), func(r rune) bool {
+		return r == ',' || r == '\n' || r == ';' || r == ' '
+	})
+	cleaned := make([]string, 0, len(parts))
+	seen := map[string]bool{}
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if !strings.Contains(p, ":") {
+			p += ":53"
+		}
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		cleaned = append(cleaned, p)
+	}
+	if len(cleaned) == 0 {
+		cleaned = []string{"1.1.1.1:53"}
+	}
+	return cleaned
+}
+
 // normalizeSlipstreamInput trims and validates the user-supplied fields for a
 // Slipstream DNS tunnel profile.
 func normalizeSlipstreamInput(domain, resolver, congestion string) (string, string, string, error) {
@@ -15,15 +43,7 @@ func normalizeSlipstreamInput(domain, resolver, congestion string) (string, stri
 	if domain == "" {
 		return "", "", "", fmt.Errorf("tunnel domain is required (for example t.example.com)")
 	}
-	resolver = strings.TrimSpace(resolver)
-	if resolver == "" {
-		resolver = "1.1.1.1:53"
-	}
-	// Accept a bare IP/host and default the port to 53 so a user can type
-	// "1.1.1.1" without knowing the expected host:port form.
-	if !strings.Contains(resolver, ":") {
-		resolver += ":53"
-	}
+	resolver = strings.Join(parseSlipstreamResolvers(resolver), ",")
 	congestion = strings.ToLower(strings.TrimSpace(congestion))
 	if congestion != "bbr" {
 		congestion = "dcubic"
@@ -43,9 +63,11 @@ func (a *App) GenerateSlipstreamProfile(domain, resolver, congestion string) (*c
 		return nil, err
 	}
 
+	resolvers := parseSlipstreamResolvers(resolver)
 	cfgObj := map[string]interface{}{
 		"domain":                 domain,
-		"resolver":               resolver,
+		"resolver":               resolvers[0],
+		"resolvers":              resolvers,
 		"congestion_control":     congestion,
 		"keep_alive_interval_ms": 400,
 	}
@@ -83,7 +105,7 @@ func (a *App) GenerateSlipstreamProfile(domain, resolver, congestion string) (*c
 }
 
 // ConnectSlipstream starts a Slipstream DNS tunnel for the given domain and
-// resolver.
+// resolver list.
 func (a *App) ConnectSlipstream(domain, resolver, congestion string) error {
 	prof, err := a.GenerateSlipstreamProfile(domain, resolver, congestion)
 	if err != nil {

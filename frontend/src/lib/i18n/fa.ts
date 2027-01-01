@@ -25,6 +25,7 @@ export const fa = {
   slipstream_core_missing_title: 'هسته‌ی Slipstream نصب نیست',
   slipstream_core_missing_desc: 'برای فعال‌شدن تونل DNS، باینری کلاینت QUIC-over-DNS را دانلود کنید.',
   slipstream_download_btn: 'دانلود هسته‌ی Slipstream',
+  slipstream_saved_profiles: 'پروفایل‌های ذخیره‌شده‌ی تونل DNS',
   slipstream_downloading: 'در حال دانلود...',
   slipstream_status_label: 'وضعیت تونل',
   slipstream_connected_desc: 'تونل DNS فعال است',

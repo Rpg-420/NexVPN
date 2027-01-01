@@ -178,9 +178,13 @@ func TestPinnedCoreHashes_PopulatedAndWellFormed(t *testing.T) {
 		t.Fatal("pinnedCoreHashes is empty: every shipped core must be pinned")
 	}
 	for url, digest := range pinnedCoreHashes {
-		// GitHub release assets, plus the Wintun driver archive, which is
-		// published by its own first-party host over HTTPS.
-		if !strings.HasPrefix(url, "https://github.com/") && !strings.HasPrefix(url, "https://www.wintun.net/") {
+		// GitHub release assets, GitHub raw files from Psiphon-Labs' official
+		// binaries repo (pinned by commit + digest), plus the Wintun driver
+		// archive, which is published by its own first-party host over HTTPS.
+		trusted := strings.HasPrefix(url, "https://github.com/") ||
+			strings.HasPrefix(url, "https://raw.githubusercontent.com/Psiphon-Labs/psiphon-tunnel-core-binaries/") ||
+			strings.HasPrefix(url, "https://www.wintun.net/")
+		if !trusted {
 			t.Errorf("pin key %q is not a trusted canonical URL", url)
 		}
 		if len(digest) != 64 || !isHexString(digest) {

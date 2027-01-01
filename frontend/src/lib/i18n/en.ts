@@ -25,6 +25,7 @@ export const en = {
   slipstream_core_missing_title: 'Slipstream core is not installed',
   slipstream_core_missing_desc: 'Download the QUIC-over-DNS client binary to enable the DNS tunnel.',
   slipstream_download_btn: 'Download Slipstream Core',
+  slipstream_saved_profiles: 'Saved DNS tunnel profiles',
   slipstream_downloading: 'Downloading...',
   slipstream_status_label: 'Tunnel Status',
   slipstream_connected_desc: 'DNS tunnel active',
